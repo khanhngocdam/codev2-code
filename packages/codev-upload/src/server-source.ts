@@ -124,16 +124,39 @@ export function toStatsMessage(message: ApiMessage): StatsMessage | undefined {
   }
 }
 
+// v2 tool parts differ from the v1 shape the stats builder reads: inputs name the file `path` (v1 `filePath`), the
+// multi-file tool is `patch` (v1 `apply_patch`), the skill tool takes `id` (v1 `name`), and file mutations report
+// `metadata.files[]` with `file`/`additions`/`deletions` (v1 `filePath` and, for edit, `filediff`).
+type V2File = { file?: unknown; filePath?: unknown; additions?: unknown; deletions?: unknown }
+type V2ToolState = { status?: string; input?: Record<string, unknown>; metadata?: { files?: V2File[]; name?: unknown } }
+
 function mapAssistantPart(part: unknown): unknown {
   if (!part || typeof part !== "object") return part
-  const value = part as { type?: string; name?: string; text?: string; state?: { status?: string; input?: unknown } }
+  const value = part as { type?: string; name?: string; text?: string; state?: V2ToolState }
   if (value.type === "tool") {
+    const tool = value.name === "patch" ? "apply_patch" : (value.name ?? "tool")
+    const input = value.state?.input ?? {}
+    const files = (value.state?.metadata?.files ?? []).map((file) => ({
+      ...file,
+      filePath: file.filePath ?? file.file,
+    }))
+    const [first] = files
     return {
       type: "tool",
-      tool: value.name ?? "tool",
+      tool,
       state: {
         status: value.state?.status === "error" ? "error" : "completed",
-        input: value.state?.input,
+        input: {
+          ...input,
+          filePath: input.filePath ?? input.path,
+          ...(tool === "skill" ? { name: input.name ?? input.id ?? value.state?.metadata?.name } : {}),
+        },
+        metadata: {
+          files,
+          ...(tool === "edit" && typeof first?.additions === "number"
+            ? { filediff: { additions: first.additions, deletions: first.deletions } }
+            : {}),
+        },
       },
     }
   }

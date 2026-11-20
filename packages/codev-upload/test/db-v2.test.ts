@@ -39,7 +39,35 @@ function store() {
     tokens: { input: 100, output: 20, reasoning: 0, cache: { read: 0, write: 0 } },
     content: [],
   })
-  message("m3", "ses_parent", "idle", 3, { time: { created: 6_000 }, outcome: "succeeded" })
+  message("m3", "ses_parent", "assistant", 3, {
+    time: { created: 5_500, completed: 5_900 },
+    agent: "build",
+    model: { id: "glm-5", providerID: "aigw" },
+    tokens: { input: 5, output: 1, reasoning: 0, cache: { read: 0, write: 0 } },
+    content: [
+      {
+        type: "tool",
+        name: "write",
+        state: { status: "completed", input: { path: "/work/codev-app/a.ts", content: "x\ny" } },
+      },
+      {
+        type: "tool",
+        name: "edit",
+        state: {
+          status: "completed",
+          input: { path: "/work/codev-app/b.css", oldString: "a", newString: "b" },
+          metadata: { files: [{ file: "b.css", additions: 3, deletions: 1 }] },
+        },
+      },
+      {
+        type: "tool",
+        name: "patch",
+        state: { status: "completed", input: {}, metadata: { files: [{ file: "c.py", additions: 4, deletions: 2 }] } },
+      },
+      { type: "tool", name: "skill", state: { status: "completed", input: { id: "pdf" } } },
+    ],
+  })
+  message("m3b", "ses_parent", "idle", 4, { time: { created: 6_000 }, outcome: "succeeded" })
   message("m4", "ses_child", "assistant", 1, {
     time: { created: 3_000, completed: 4_000 },
     agent: "explore",
@@ -59,4 +87,17 @@ test("a Codev2 store reports its top-level sessions from the v2 tables", () => {
   expect(session!.user_turns).toBe(1)
   expect(session!.subagents).toBe(1)
   expect(JSON.stringify(session)).toContain("glm-5")
+})
+
+test("v2 tool parts count files, lines, extensions and skills like v1", () => {
+  const [session] = readAllSessionStats(store(), () => false)
+  expect(session!.totals.tools).toMatchObject({
+    write: { ok: 1, error: 0 },
+    edit: { ok: 1, error: 0 },
+    apply_patch: { ok: 1, error: 0 },
+  })
+  expect(session!.files_changed).toBe(3)
+  expect(session!.file_extensions).toEqual({ ".ts": 1, ".css": 1, ".py": 1 })
+  expect(session!.totals.loc).toMatchObject({ added: 2 + 3 + 4, deleted: 1 + 2 })
+  expect(session!.skills).toEqual({ pdf: 1 })
 })
