@@ -29,7 +29,7 @@ await Bun.write(
       publisher: "codev",
       displayName,
       description: `${displayName} for VS Code (preview, separate from Codev v1 and OpenCode)`,
-      repository: { type: "git", url: "https://github.com/khanhngocdam/opencode" },
+      repository: { type: "git", url: "https://github.com/khanhngocdam/codev2-code" },
       // Only the bundle is shipped, so upstream's prepublish lint/typecheck chain and dev tooling do not apply.
       scripts: {},
       devDependencies: {},

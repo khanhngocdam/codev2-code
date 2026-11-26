@@ -5,8 +5,8 @@ export const PACKAGE_NAME = "codev2-code"
 // Base64 (like codev-gateway's const.ts) to keep the host out of casual greps,
 // not as a secret — the decoded URL ships in the system prompt the model reads.
 export const DOCS_URL = atob("aHR0cHM6Ly9uZXRtaW5kLnZpZXR0ZWwudm4vY29kZXYvZW4vZG9jcy9jb2Rl")
-export const REPO_URL = "https://github.com/khanhngocdam/opencode"
-export const ISSUES_URL = "https://github.com/khanhngocdam/opencode/issues"
+export const REPO_URL = "https://github.com/khanhngocdam/codev2-code"
+export const ISSUES_URL = "https://github.com/khanhngocdam/codev2-code/issues"
 
 // Upstream names that must survive verbatim. Package ids and the config JSON
 // Schema URL are real identifiers the fork deliberately keeps (see "Known
@@ -16,7 +16,7 @@ export const ISSUES_URL = "https://github.com/khanhngocdam/opencode/issues"
 // upstream name ("opencode-managed") is preserved too and stays upstream-branded.
 // OpenCode's hosted services keep their real names ("OpenCode Go", not "Codev Code 2.0 Go").
 const PRESERVED =
-  /(https:\/\/github\.com\/khanhngocdam\/opencode(?:\/[^\s]*)?|@opencode(?:-ai)?\/[\w.-]+|https:\/\/opencode\.ai\/config\.json|opencode-[\w][\w.@-]*|opencode:\/\/|ai\.opencode\.[\w]+|api\.opencode\.ai|opencode\.ai\/(?:zen|go|auth|s\/|changelog\.json)|opencode\.db|opencode\.jsonc?|\.opencode\b|OpenCode (?:Zen|Go|Console|Free|Web Search)\b)/g
+  /(@opencode(?:-ai)?\/[\w.-]+|https:\/\/opencode\.ai\/config\.json|opencode-[\w][\w.@-]*|opencode:\/\/|ai\.opencode\.[\w]+|api\.opencode\.ai|opencode\.ai\/(?:zen|go|auth|s\/|changelog\.json)|opencode\.db|opencode\.jsonc?|\.opencode\b|OpenCode (?:Zen|Go|Console|Free|Web Search)\b)/g
 
 // Longest match first: the URL rules have to consume their hosts before the
 // bare-name rule can rewrite the word inside them.

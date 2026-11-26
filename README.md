@@ -72,4 +72,4 @@ Releases use the version `<upstream>-N` (for example `2.3.0-1`), set with `bun b
 
 ### License
 
-MIT, inherited from OpenCode; the upstream copyright notice is kept in [LICENSE](LICENSE). Report issues at [github.com/khanhngocdam/opencode/issues](https://github.com/khanhngocdam/opencode/issues).
+MIT, inherited from OpenCode; the upstream copyright notice is kept in [LICENSE](LICENSE). Report issues at [github.com/khanhngocdam/codev2-code/issues](https://github.com/khanhngocdam/codev2-code/issues).

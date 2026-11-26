@@ -9,7 +9,7 @@ test("brands product prose and executable instructions without changing contract
 
 test("keeps actual external services and routes issue reports to the fork", () => {
   expect(rebrand("https://opencode.ai/zen https://opencode.ai/go")).toBe("https://opencode.ai/zen https://opencode.ai/go")
-  expect(rebrand("https://github.com/anomalyco/opencode/issues")).toBe("https://github.com/khanhngocdam/opencode/issues")
+  expect(rebrand("https://github.com/anomalyco/opencode/issues")).toBe("https://github.com/khanhngocdam/codev2-code/issues")
   const services = "OpenCode Go, OpenCode Console, OpenCode Zen, OpenCode Free and OpenCode Web Search"
   expect(rebrand(services)).toBe(services)
 })
