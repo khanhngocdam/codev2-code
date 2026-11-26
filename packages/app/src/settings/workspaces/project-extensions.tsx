@@ -1,3 +1,4 @@
+import { DOCS_URL } from "@codev/brand"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { Switch } from "@opencode/ui/switch"
@@ -510,7 +511,7 @@ export const ProjectSettingsExtensions: Component<{
                 kind="skills"
                 empty={projectSkills().length === 0}
                 action={
-                  <ExternalLink class="settings-extension-link" href="https://opencode.ai/docs/skills">
+                  <ExternalLink class="settings-extension-link" href={DOCS_URL}>
                     {language.t("settings.extensions.addSkills")}
                   </ExternalLink>
                 }

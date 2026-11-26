@@ -1,3 +1,4 @@
+import { DOCS_URL } from "@codev/brand"
 import { createEffect, createMemo, createResource, createSignal, onCleanup, untrack } from "solid-js"
 import { writeClipboard } from "@opencode/session-ui/copy"
 import { useDialog } from "@opencode/ui/context/dialog"
@@ -164,8 +165,8 @@ export function SettingsAbout(props: { active: boolean }) {
       </div>
 
       <p class="settings-about-faint">
-        <ExternalLink href="https://opencode.ai">
-          <bdi dir="ltr">{language.t("settings.about.website")}</bdi>
+        <ExternalLink href={DOCS_URL}>
+          <bdi dir="ltr">{DOCS_URL.replace("https://", "")}</bdi>
         </ExternalLink>
       </p>
 

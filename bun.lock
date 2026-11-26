@@ -53,6 +53,7 @@
       "name": "@opencode/app",
       "version": "2.3.0-4",
       "dependencies": {
+        "@codev/brand": "workspace:*",
         "@corvu/drawer": "catalog:",
         "@dnd-kit/abstract": "0.5.0",
         "@dnd-kit/dom": "0.5.0",
@@ -822,6 +823,7 @@
       "name": "@opencode/tui",
       "version": "2.3.0-4",
       "dependencies": {
+        "@codev/brand": "workspace:*",
         "@codev/gateway": "workspace:*",
         "@codev/upload": "workspace:*",
         "@opencode/client": "workspace:*",

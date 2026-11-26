@@ -49,6 +49,7 @@
     }
   },
   "dependencies": {
+    "@codev/brand": "workspace:*",
     "@codev/gateway": "workspace:*",
     "@codev/upload": "workspace:*",
     "@opencode/client": "workspace:*",

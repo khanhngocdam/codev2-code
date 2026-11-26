@@ -1,3 +1,4 @@
+import { DOCS_URL } from "@codev/brand"
 import type { McpServer } from "@opencode/client/promise"
 import { Component, For, Show, createEffect, createMemo, onCleanup, type JSX } from "solid-js"
 import { useDialog } from "@opencode/ui/context/dialog"
@@ -274,7 +275,7 @@ export const SettingsExtensions: Component<{
                 <span class="settings-extension-heading text-13-medium">
                   {language.t("settings.extensions.availableAll")}
                 </span>
-                <ExternalLink class="settings-extension-link text-13-regular" href="https://opencode.ai/docs/skills">
+                <ExternalLink class="settings-extension-link text-13-regular" href={DOCS_URL}>
                   {language.t("settings.extensions.addSkills")}
                 </ExternalLink>
               </div>

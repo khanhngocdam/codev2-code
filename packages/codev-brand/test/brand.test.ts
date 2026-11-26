@@ -10,4 +10,13 @@ test("brands product prose and executable instructions without changing contract
 test("keeps actual external services and routes issue reports to the fork", () => {
   expect(rebrand("https://opencode.ai/zen https://opencode.ai/go")).toBe("https://opencode.ai/zen https://opencode.ai/go")
   expect(rebrand("https://github.com/anomalyco/opencode/issues")).toBe("https://github.com/khanhngocdam/opencode/issues")
+  const services = "OpenCode Go, OpenCode Console, OpenCode Zen, OpenCode Free and OpenCode Web Search"
+  expect(rebrand(services)).toBe(services)
+})
+
+test("brands UI copy: every CLI command hint and the versioned product name", () => {
+  expect(rebrand("Run opencode pair, then opencode service get password.")).toBe(
+    "Run codev2 pair, then codev2 service get password.",
+  )
+  expect(rebrand("Upgrade it to OpenCode V2 to continue.")).toBe("Upgrade it to Codev Code 2.0 to continue.")
 })

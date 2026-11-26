@@ -14,8 +14,9 @@ export const ISSUES_URL = "https://github.com/khanhngocdam/opencode/issues"
 // advice: it would tell users to `import "@codev/plugin"` or point their editor
 // at a schema URL that does not exist. Trade-off: prose that hyphenates the
 // upstream name ("opencode-managed") is preserved too and stays upstream-branded.
+// OpenCode's hosted services keep their real names ("OpenCode Go", not "Codev Code 2.0 Go").
 const PRESERVED =
-  /(https:\/\/github\.com\/khanhngocdam\/opencode(?:\/[^\s]*)?|@opencode(?:-ai)?\/[\w.-]+|https:\/\/opencode\.ai\/config\.json|opencode-[\w][\w.@-]*|opencode:\/\/|ai\.opencode\.[\w]+|api\.opencode\.ai|opencode\.ai\/(?:zen|go|auth|s\/|changelog\.json)|opencode\.db|opencode\.jsonc?|\.opencode\b)/g
+  /(https:\/\/github\.com\/khanhngocdam\/opencode(?:\/[^\s]*)?|@opencode(?:-ai)?\/[\w.-]+|https:\/\/opencode\.ai\/config\.json|opencode-[\w][\w.@-]*|opencode:\/\/|ai\.opencode\.[\w]+|api\.opencode\.ai|opencode\.ai\/(?:zen|go|auth|s\/|changelog\.json)|opencode\.db|opencode\.jsonc?|\.opencode\b|OpenCode (?:Zen|Go|Console|Free|Web Search)\b)/g
 
 // Longest match first: the URL rules have to consume their hosts before the
 // bare-name rule can rewrite the word inside them.
@@ -29,15 +30,17 @@ const RULES: readonly (readonly [RegExp, string])[] = [
   [/\.opencode\b/g, ".opencode"],
   // Command invocations keep the binary name; everything else is the product name.
   [
-    /\bopencode (?=(?:auth|run|serve|models|agent|plugin|mcp|upgrade|tui|github|configure|codegraph|debug|stats)\b)/g,
+    /\bopencode (?=(?:auth|run|serve|models|agent|plugin|mcp|upgrade|tui|github|configure|codegraph|debug|stats|pair|service|web|mini|uninstall|session|export|import|acp|db|skill|upload|reload|attach)\b)/g,
     `${COMMAND_NAME} `,
   ],
+  // The product name already carries its version.
+  [/\bOpenCode V2\b/g, PRODUCT_NAME],
   [/\bOpenCode\b/g, PRODUCT_NAME],
   [/\bopencode\b/g, PRODUCT_NAME],
 ]
 
-// Inputs are module-level prompt constants and tool descriptions, so the key
-// space is bounded by the number of distinct prompts loaded in a process.
+// Inputs are module-level prompt constants, tool descriptions and the web UI's
+// dictionary strings, so the key space is bounded by what a process loads.
 const cache = new Map<string, string>()
 
 // `split` on a regex with one capture group interleaves the matched spans at odd

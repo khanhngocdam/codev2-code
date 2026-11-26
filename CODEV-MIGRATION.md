@@ -31,6 +31,10 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
 - Visual brand: red codev wordmark/"C" in TUI, CLI, web, desktop and OAuth page; v1 app icons and favicons;
   Roboto/Roboto Mono only with Monotype names patched out (font directive). Typechecked and unit-tested; not yet
   checked visually in a built desktop app. The new-session interactive wordmark game is replaced by a static logo.
+- Product name in the CLI, TUI, server and web UI: "Codev Code 2.0" and `codev2 <command>` wherever users read them; the web
+  UI rebrands every locale's dictionary at load (`brandDictionary`), and docs, help and bug-report links go to the Codev
+  docs and the fork's issues (v1 rows v1-098, v1-100, v1-104, v1-105, v1-137). Unit-tested and typechecked; e2e not run
+  and not yet checked visually in a browser or desktop build.
 - CLI/TUI v1 parity: startup gateway key check (silent re-mint, forced sign-in gate on a dead SSO session, configure
   on a refused key), sign-in nudge, stats push spawned at TUI/`run`/`mini` launch, OpenCode Zen/Go hidden from
   `auth login/list`, custom OpenAI-compatible provider in `/configure`, `codev2 codegraph enable|disable|status`,
