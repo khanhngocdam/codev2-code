@@ -11,7 +11,7 @@ Experimental command: `codev2`; v1 remains installed independently.
 | Fork governance | Implemented, verification pending | Missing divergence fails CI; upstream history retained |
 | Brand and isolated CLI/service | Implemented, verification pending | Run alongside v1 without shared state or ports |
 | Desktop identity and update isolation | Implemented, verification pending | Installer/deep links/updater never target v1 or upstream |
-| Gateway/SSO | Implemented (package + CLI `configure` + TUI `DialogConfigure`) | Configure, login, models and expired-key recovery on v2 |
+| Gateway/SSO | Implemented (package + CLI `configure` + TUI `DialogConfigure`); desktop `codev-account` GUI plugin (SSO log in/out, key pre-flight, expired-session hold) typechecked and bundled, not exercised live | Configure, login, models and expired-key recovery on v2 |
 | SkillHub/Stack/Office/CodeGraph | Implemented (package + CLI `skill`/`codegraph`; UI/server proxy still follow-up) | Install/use/update against existing services |
 | Upload/statistics | Implemented (package + CLI; server stats reader uses v2 `/api/session` adapter) | v2 adapter, backend payload compatibility, opt-out and deduplication |
 | Sandbox and Code/Work | Preview stub (`sandboxPreviewAvailability`; no VM/IPC yet) | Guest v2 server, mounts, broker, lifecycle and permission checks |
@@ -41,8 +41,15 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
   `codev2` in user-facing command hints. Unit-tested; not yet exercised against the live gateway.
 - CLI updates (v1 parity): npm `codev2-code` dist-tag check, TUI notification and `/update`, `codev2 upgrade`;
   silent same-minor install only under `autoupdate: true`. Not yet verified with a real npm release on Windows.
+- Desktop SSO (v1 rows v1-034, v1-225): the built-in GUI plugin `packages/gui-plugins/src/codev-account` signs in
+  with SSO in the browser (paste-back fallback, manual key when the gateway refuses one), signs out hub-style, shows the
+  account in a titlebar pill with palette commands and a File/app menu item, re-mints a rejected key once per launch,
+  and holds every window in a non-dismissable sign-in dialog while the SSO session is expired (IdP-rejected refresh
+  token, about 30 days, rechecked hourly; or signed out with an SSO-issued key). Typechecked, linted and bundled into
+  the desktop build; not yet exercised against the live gateway and IdP, and no e2e case covers it.
 - Not ported yet: a real v1 session import (`migrate-v1`
-  only stages a snapshot and stays dev-only), desktop gateway SSO/configure gate, and the desktop-only sandbox (Work).
+  only stages a snapshot and stays dev-only), the desktop first-run configure gate with Custom/Connect provider choices,
+  the desktop usage-reporting sign-in nudge, the v1 persistent sidebar, and the desktop-only sandbox (Work).
 - Desktop app IDs, deep links, updater isolation
 - Service discovery / ports under Codev2 state
 - Fork governance files (`DIVERGENCES.md`, check scripts, CI)
