@@ -36,7 +36,7 @@ if (app) {
   // The installer uses the channel's icons; the rest of the app is already built and signed.
   await $`bun ./script/copy-icons.ts ${resolveChannel()}`
   await $`bunx electron-builder ${flags} --prepackaged ${app}`
-  await cp(`dist/opencode-desktop-win-${cli.cpu}.exe`, path.join(out, `opencode-desktop-win-${cli.cpu}.exe`))
+  await cp(`dist/codev2-desktop-win-${cli.cpu}.exe`, path.join(out, `codev2-desktop-win-${cli.cpu}.exe`))
 }
 
 if (!app && os === "linux") {
@@ -66,6 +66,9 @@ if (!app && os === "win") {
 // electron-updater reads its feed from that file, so write the one those targets would.
 async function writeUpdateConfig(resources: string) {
   const publish = getConfig().publish
+
+  // Codev2 has no desktop update feed yet (publish: null), so there is no feed for electron-updater to read.
+  if (!publish) return
   const name: string = (await Bun.file("package.json").json()).name
   await Bun.write(
     path.join(resources, "app-update.yml"),
