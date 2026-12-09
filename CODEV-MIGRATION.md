@@ -12,7 +12,7 @@ Experimental command: `codev2`; v1 remains installed independently.
 | Brand and isolated CLI/service | Implemented, verification pending | Run alongside v1 without shared state or ports |
 | Desktop identity and update isolation | Implemented, verification pending | Installer/deep links/updater never target v1 or upstream |
 | Gateway/SSO | Implemented (package + CLI `configure` + TUI `DialogConfigure`); desktop `codev-account` GUI plugin (SSO log in/out, key pre-flight, expired-session hold) typechecked and bundled, not exercised live | Configure, login, models and expired-key recovery on v2 |
-| SkillHub/Stack/Office/CodeGraph | Implemented (package + CLI `skill`/`codegraph`; UI/server proxy still follow-up) | Install/use/update against existing services |
+| SkillHub/Stack/Office/CodeGraph | Implemented (package + CLI `skill`/`codegraph`; v1's server routes ported as experimental `/api/experimental/skillhub` with a route test; v1's Skill Hub UI ported as the `codev-skillhub` GUI plugin, a dialog opened from the sidebar above Settings; not exercised against the live hub; TUI Skill Stack dialog still follow-up) | Install/use/update against existing services |
 | Upload/statistics | Implemented (package + CLI; server stats reader uses v2 `/api/session` adapter) | v2 adapter, backend payload compatibility, opt-out and deduplication |
 | Sandbox and Code/Work | Preview stub (`sandboxPreviewAvailability`; no VM/IPC yet) | Guest v2 server, mounts, broker, lifecycle and permission checks |
 | Remaining v1 divergences | Classified (covered/port/drop/review; none pending) | Every source inventory row classified with evidence |
@@ -41,15 +41,21 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
   `codev2` in user-facing command hints. Unit-tested; not yet exercised against the live gateway.
 - CLI updates (v1 parity): npm `codev2-code` dist-tag check, TUI notification and `/update`, `codev2 upgrade`;
   silent same-minor install only under `autoupdate: true`. Not yet verified with a real npm release on Windows.
-- Desktop SSO (v1 rows v1-034, v1-225): the built-in GUI plugin `packages/gui-plugins/src/codev-account` signs in
-  with SSO in the browser (paste-back fallback, manual key when the gateway refuses one), signs out hub-style, shows the
-  account in a titlebar pill with palette commands and a File/app menu item, re-mints a rejected key once per launch,
-  and holds every window in a non-dismissable sign-in dialog while the SSO session is expired (IdP-rejected refresh
-  token, about 30 days, rechecked hourly; or signed out with an SSO-issued key). Typechecked, linted and bundled into
-  the desktop build; not yet exercised against the live gateway and IdP, and no e2e case covers it.
+- Desktop SSO (v1 rows v1-034, v1-225): the built-in GUI plugin `packages/gui-plugins/src/codev-account` ports v1's
+  configure gate and setup dialog (Login with SSO, Custom provider, Connect provider; the SSO step with link,
+  open/copy and paste-back; a manual key when the gateway refuses one; the default model), v1's sidebar Settings row and account entry
+  (Log in row; initials avatar with name and a menu of email, Help, Log out) through a new built-in `sidebar.footer`
+  slot, the Log in/Configure command and menu item, and the once-per-launch key check (silent re-mint). The gate holds
+  every window while no provider is set up or while the SSO session is expired (IdP-rejected refresh token, about 30
+  days; or signed out with an SSO-issued key, which holds at once rather than at the next launch, as asked). Connect
+  provider closes the setup dialog before the app's connect dialog opens (v1 stacked them; v2 cannot), and the gate
+  returns if nothing was connected. The vertical tab layout, with its left sidebar, is now the default, as v1's sidebar
+  was. Typechecked, linted and bundled into the desktop build; not yet exercised against the live gateway and IdP, and
+  no e2e case covers it.
 - Not ported yet: a real v1 session import (`migrate-v1`
-  only stages a snapshot and stays dev-only), the desktop first-run configure gate with Custom/Connect provider choices,
-  the desktop usage-reporting sign-in nudge, the v1 persistent sidebar, and the desktop-only sandbox (Work).
+  only stages a snapshot and stays dev-only), the desktop first-run gate that opens setup when no provider is
+  connected, the desktop usage-reporting sign-in nudge, v1's sidebar sections themselves (v2's vertical sidebar
+  replaces them), and the desktop-only sandbox (Work).
 - Desktop app IDs, deep links, updater isolation
 - Service discovery / ports under Codev2 state
 - Fork governance files (`DIVERGENCES.md`, check scripts, CI)

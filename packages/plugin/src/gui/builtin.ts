@@ -112,6 +112,11 @@ export interface BuiltinSlotMap extends SlotMap {
     /** The location icon: monitor for the local repository, worktree for a worktree. */
     readonly icon: IconName
   }
+  /**
+   * The bottom of the left sidebar of the vertical and inbox tab layouts, under the tabs and the titlebar items, for an
+   * account row. The horizontal tab layout has no sidebar and renders nothing here.
+   */
+  readonly "sidebar.footer": Record<string, never>
 }
 
 /** A `Slot` that may also fill the slots only built-ins use. */

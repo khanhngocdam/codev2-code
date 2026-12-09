@@ -31,6 +31,8 @@ import goal from "./goal"
 import goalRenderer from "./goal/renderer"
 import codevAccount from "./codev-account"
 import codevAccountRenderer from "./codev-account/renderer"
+import codevSkillhub from "./codev-skillhub"
+import codevSkillhubRenderer from "./codev-skillhub/renderer"
 
 // The window renders once every built-in is active, so the small renderer entries load with the app, like the
 // features they replaced. Heavy UI stays behind `lazy()` inside them.
@@ -55,4 +57,5 @@ export const builtins = compose({
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },
   "codev-account": { ...codevAccount, windowEntry: eager(codevAccountRenderer) },
+  "codev-skillhub": { ...codevSkillhub, windowEntry: eager(codevSkillhubRenderer) },
 })

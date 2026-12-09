@@ -136,7 +136,14 @@ const loaders: Record<Exclude<Locale, "en">, () => Promise<Dictionary>> = {
   hi: () => merge(import("@/runtime/i18n/hi"), import("@opencode/ui/i18n/hi")),
   nl: () => merge(import("@/runtime/i18n/nl"), import("@opencode/ui/i18n/nl")),
   id: () => merge(import("@/runtime/i18n/id"), import("@opencode/ui/i18n/id")),
-  vi: () => merge(import("@/runtime/i18n/vi"), import("@opencode/ui/i18n/vi")),
+  // Codev fork: codev-vi.ts fills the keys upstream's vi.ts does not translate yet; vi.ts wins where it has one.
+  vi: () =>
+    merge(
+      Promise.all([import("@/runtime/i18n/codev-vi"), import("@/runtime/i18n/vi")]).then(([codev, upstream]) => ({
+        dict: { ...codev.dict, ...upstream.dict },
+      })),
+      import("@opencode/ui/i18n/vi"),
+    ),
   it: () => merge(import("@/runtime/i18n/it"), import("@opencode/ui/i18n/it")),
   ur: () => merge(import("@/runtime/i18n/ur"), import("@opencode/ui/i18n/ur")),
   pa: () => merge(import("@/runtime/i18n/pa"), import("@opencode/ui/i18n/pa")),

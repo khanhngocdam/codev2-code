@@ -18,8 +18,9 @@
   },
   "dependencies": {
     "@betteroffice/docx": "0.4.3",
-    "@codev/gateway": "workspace:*",
     "@betteroffice/fonts": "0.4.0",
+    "@codev/brand": "workspace:*",
+    "@codev/gateway": "workspace:*",
     "@betteroffice/pptx": "0.2.0",
     "@betteroffice/xlsx": "0.3.0",
     "@effect/platform-node": "catalog:",

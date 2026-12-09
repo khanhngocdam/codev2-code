@@ -317,6 +317,20 @@ import type {
   WebsearchQueryOutput,
   ExperimentalUsageLimitsInput,
   ExperimentalUsageLimitsOutput,
+  ExperimentalSkillhubStackListInput,
+  ExperimentalSkillhubStackListOutput,
+  ExperimentalSkillhubStackPrepareInput,
+  ExperimentalSkillhubStackPrepareOutput,
+  ExperimentalSkillhubStackInstallInput,
+  ExperimentalSkillhubStackInstallOutput,
+  ExperimentalSkillhubStackDiscardInput,
+  ExperimentalSkillhubStackDiscardOutput,
+  ExperimentalSkillhubSkillListInput,
+  ExperimentalSkillhubSkillListOutput,
+  ExperimentalSkillhubSkillGetInput,
+  ExperimentalSkillhubSkillGetOutput,
+  ExperimentalSkillhubSkillInstallInput,
+  ExperimentalSkillhubSkillInstallOutput,
   ConfigGetInput,
   ConfigGetOutput,
   ConfigShellsOutput,
@@ -1975,6 +1989,95 @@ const adaptGroupExperimentalUsage = (raw: RawClient["server.usage"]) => ({
   limits: EndpointExperimentalUsageLimits(raw),
 })
 
+const EndpointExperimentalSkillhubStackList =
+  (raw: RawClient["server.skillhub"]) => (input?: ExperimentalSkillhubStackListInput) =>
+    preserveEffect<ExperimentalSkillhubStackListOutput>()(
+      raw["skillhub.stack.list"]({
+        query: {
+          location: input?.["location"],
+          search: input?.["search"],
+          page: input?.["page"],
+          limit: input?.["limit"],
+        },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalSkillhubStackPrepare =
+  (raw: RawClient["server.skillhub"]) => (input: ExperimentalSkillhubStackPrepareInput) =>
+    preserveEffect<ExperimentalSkillhubStackPrepareOutput>()(
+      raw["skillhub.stack.prepare"]({
+        params: { slug: input["slug"] },
+        query: { location: input["location"] },
+        payload: { scope: input["scope"], agents: input["agents"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalSkillhubStackInstall =
+  (raw: RawClient["server.skillhub"]) => (input: ExperimentalSkillhubStackInstallInput) =>
+    preserveEffect<ExperimentalSkillhubStackInstallOutput>()(
+      raw["skillhub.stack.install"]({
+        query: { location: input["location"] },
+        payload: { stagingID: input["stagingID"], mode: input["mode"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalSkillhubStackDiscard =
+  (raw: RawClient["server.skillhub"]) => (input: ExperimentalSkillhubStackDiscardInput) =>
+    preserveEffect<ExperimentalSkillhubStackDiscardOutput>()(
+      raw["skillhub.stack.discard"]({
+        params: { stagingID: input["stagingID"] },
+        query: { location: input["location"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalSkillhubSkillList =
+  (raw: RawClient["server.skillhub"]) => (input?: ExperimentalSkillhubSkillListInput) =>
+    preserveEffect<ExperimentalSkillhubSkillListOutput>()(
+      raw["skillhub.skill.list"]({
+        query: {
+          location: input?.["location"],
+          search: input?.["search"],
+          page: input?.["page"],
+          limit: input?.["limit"],
+          sort: input?.["sort"],
+          domain: input?.["domain"],
+        },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalSkillhubSkillGet =
+  (raw: RawClient["server.skillhub"]) => (input: ExperimentalSkillhubSkillGetInput) =>
+    preserveEffect<ExperimentalSkillhubSkillGetOutput>()(
+      raw["skillhub.skill.get"]({
+        params: { idOrName: input["idOrName"] },
+        query: { location: input["location"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalSkillhubSkillInstall =
+  (raw: RawClient["server.skillhub"]) => (input: ExperimentalSkillhubSkillInstallInput) =>
+    preserveEffect<ExperimentalSkillhubSkillInstallOutput>()(
+      raw["skillhub.skill.install"]({
+        params: { id: input["id"] },
+        query: { location: input["location"] },
+        payload: { scope: input["scope"], agents: input["agents"], force: input["force"] },
+      }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const adaptGroupExperimentalSkillhub = (raw: RawClient["server.skillhub"]) => ({
+  stack: {
+    list: EndpointExperimentalSkillhubStackList(raw),
+    prepare: EndpointExperimentalSkillhubStackPrepare(raw),
+    install: EndpointExperimentalSkillhubStackInstall(raw),
+    discard: EndpointExperimentalSkillhubStackDiscard(raw),
+  },
+  skill: {
+    list: EndpointExperimentalSkillhubSkillList(raw),
+    get: EndpointExperimentalSkillhubSkillGet(raw),
+    install: EndpointExperimentalSkillhubSkillInstall(raw),
+  },
+})
+
 const EndpointConfigGet = (raw: RawClient["server.config"]) => (input?: ConfigGetInput) =>
   preserveEffect<ConfigGetOutput>()(
     raw["config.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2014,6 +2117,7 @@ const adaptClient = (raw: RawClient) => {
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
+      skillhub: adaptGroupExperimentalSkillhub(raw["server.skillhub"]),
       config: adaptGroupExperimentalConfig(raw["server.config"]),
     },
     message: adaptGroupMessage(raw["server.message"]),

@@ -1,0 +1,28 @@
+export default {
+  "command.title": "Ghép nối thiết bị",
+  title: "Ghép nối",
+  description: "Kết nối thiết bị khác với máy chủ Codev Code 2.0 trên máy này.",
+  "pair.title": "Ghép nối thiết bị",
+  "pair.description":
+    "Kết nối điện thoại, máy tính bảng hoặc máy tính khác từ bất cứ đâu qua một đường hầm được mã hóa đầu cuối.",
+  "pair.open": "Ghép nối thiết bị",
+  "pair.unavailable": "Hiện không thể ghép nối.",
+  "dialog.description": "Quét mã bằng ứng dụng OpenCode trên thiết bị khác, hoặc sao chép liên kết.",
+  "remote.title": "Truy cập từ xa",
+  "remote.description":
+    "Các thiết bị đã ghép nối truy cập máy chủ Codev Code 2.0 trên máy tính này qua Internet. Tắt tính năng này sẽ ngắt kết nối chúng cho đến khi bạn ghép nối lại.",
+  "remote.error": "Không thể cập nhật truy cập từ xa. Hãy thử lại.",
+  "setup.title": "Đang thiết lập truy cập từ xa…",
+  "setup.description": "Việc này có thể mất khoảng một phút.",
+  "setup.error": "Không thể thiết lập truy cập từ xa.",
+  retry: "Thử lại",
+  "screenActive.title": "Giữ màn hình luôn bật",
+  "screenActive.description": "Không cho màn hình máy tính này chuyển sang chế độ ngủ khi Codev Code 2.0 đang chạy.",
+  "screenActive.error": "Không thể cập nhật cài đặt giữ màn hình. Hãy thử lại.",
+  qr: "Mã QR ghép nối",
+  copyLink: "Sao chép liên kết",
+  "copy.error": "Không thể sao chép thông tin ghép nối. Hãy thử lại.",
+  error: "Không thể cập nhật thông tin ghép nối. Hãy thử lại.",
+  expires: "Hết hạn sau {{time}}",
+  refresh: "Làm mới mã",
+}

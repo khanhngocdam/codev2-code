@@ -1,4 +1,5 @@
 import {
+  buildCustomProviderConfig,
   buildGatewayConfig,
   cacheModelLimits,
   clearSkillhubCookie,
@@ -17,6 +18,7 @@ import {
   login,
   logout,
   mergeConfigFragment,
+  providerFromName,
   probeSession,
   saveApiKey,
   saveCodevConfig,
@@ -39,7 +41,11 @@ const cancelled: SignInResult = { status: "cancelled" }
 
 const gatewayProvider = IntegrationID.make(GATEWAY_PROVIDER.id)
 
+// Ids a custom provider must not take: the gateway's, and OpenCode's hosted providers the fork hides.
+const RESERVED_PROVIDERS: readonly string[] = [GATEWAY_PROVIDER.id, "opencode", "opencode-go"]
+
 const gateway = {
+  buildCustomProviderConfig,
   buildGatewayConfig,
   cacheModelLimits,
   clearSkillhubCookie,
@@ -55,6 +61,7 @@ const gateway = {
   logout,
   mergeConfigFragment,
   probeSession,
+  providerFromName,
   saveApiKey,
   saveCodevConfig,
   silentSso,
@@ -80,6 +87,8 @@ type Flow = {
   submit?: (pasted: string) => string | null
   /** The gateway URL of the last sign-in, for a key the user enters after it. */
   gatewayUrl?: string
+  /** A working gateway key and its models, kept until the user picks the default model. */
+  pending?: { apiKey: string; baseUrl: string; manual: boolean; models: readonly string[] }
   checked: boolean
 }
 
@@ -116,13 +125,6 @@ export function createAccountController(deps: ControllerDeps) {
       new Promise<"unknown">((resolve) => setTimeout(resolve, PROBE_TIMEOUT_MS, "unknown")),
     ])
 
-  // An SSO-issued key records no gateway URL of its own; a key entered by hand does, and no session backs it.
-  const ssoIssuedKey = () => {
-    const creds = gateway.loadApiKey()
-
-    return !!creds?.apiKey && !creds.baseUrl
-  }
-
   const withRetries = async <T>(run: () => Promise<T>) => {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -134,19 +136,32 @@ export function createAccountController(deps: ControllerDeps) {
     }
   }
 
-  const configure = async (apiKey: string, baseUrl: string, manual: boolean): Promise<SignInResult> => {
+  // Lists the models the key may use and keeps the key until the user picks the default one (v1's model step).
+  const prepare = async (apiKey: string, baseUrl: string, manual: boolean): Promise<SignInResult> => {
     const models = await withRetries(() => gateway.fetchModels(apiKey, baseUrl, fetchOpts))
-    const model = models[0]
 
-    if (!model) throw new Error("The gateway returned no models")
+    if (models.length === 0) return { status: "no-models" }
     // Gateway-reported context windows override the static table in the provider block. Never blocks sign-in.
     gateway.cacheModelLimits(await gateway.fetchModelWindows(apiKey, baseUrl, fetchOpts))
-    // The block is keyless; the server's config watcher loads it. The key goes to the server as a credential.
-    gateway.mergeConfigFragment(deps.configDir, gateway.buildGatewayConfig({ baseUrl, model, models }))
-    // The shared auth file keeps the key for the stats push and CodevHub. Only a key entered by hand records its URL.
-    gateway.saveApiKey({ apiKey, baseUrl: manual ? baseUrl : undefined, model })
+    flow.pending = { apiKey, baseUrl, manual, models }
 
-    return { status: "configured", providerID: gatewayProvider, apiKey }
+    return { status: "models", models }
+  }
+
+  const complete = (model: string): SignInResult => {
+    const pending = flow.pending
+
+    if (!pending) throw new Error("No gateway key is waiting for a model")
+    // The block is keyless; the server's config watcher loads it. The key goes to the server as a credential.
+    gateway.mergeConfigFragment(
+      deps.configDir,
+      gateway.buildGatewayConfig({ baseUrl: pending.baseUrl, model, models: [...pending.models] }),
+    )
+    // The shared auth file keeps the key for the stats push and CodevHub. Only a key entered by hand records its URL.
+    gateway.saveApiKey({ apiKey: pending.apiKey, baseUrl: pending.manual ? pending.baseUrl : undefined, model })
+    flow.pending = undefined
+
+    return { status: "configured", providerID: gatewayProvider, apiKey: pending.apiKey }
   }
 
   const run = async (generation: number, abort: AbortController): Promise<SignInResult> => {
@@ -189,7 +204,7 @@ export function createAccountController(deps: ControllerDeps) {
 
     if (!minted.key) return { status: "needs-key", reason: minted.reason }
 
-    return configure(minted.key, config.gatewayUrl, false)
+    return prepare(minted.key, config.gatewayUrl, false)
   }
 
   const signIn = () => {
@@ -227,6 +242,7 @@ export function createAccountController(deps: ControllerDeps) {
     flow.abort = undefined
     flow.running = undefined
     flow.submit = undefined
+    flow.pending = undefined
   }
 
   return {
@@ -243,6 +259,7 @@ export function createAccountController(deps: ControllerDeps) {
     /** Reads the signed-in account; main calls it at startup and again on every check. */
     refreshAccount,
     signIn,
+    complete,
     submitCode(pasted: string) {
       if (!flow.submit) return "No sign-in is waiting for a code"
 
@@ -257,16 +274,46 @@ export function createAccountController(deps: ControllerDeps) {
 
       if (!baseUrl) throw new Error("Sign in with SSO first")
 
-      return configure(apiKey, baseUrl, true)
+      return prepare(apiKey, baseUrl, true)
     },
-    // The desktop face of `codevhub logout`: the SSO block leaves the shared auth file, the IdP's tokens are revoked
-    // best-effort and the next sign-in asks for credentials again. The gateway key stays on disk, but an SSO-issued
-    // key is only usable with a live session, so the windows hold the sign-in dialog until the user signs in again.
+    // v1 parity: a user-named OpenAI-compatible provider. Its block is keyless like the gateway's; the window stores
+    // the key as the credential of the integration the block creates. Reserved ids would overwrite the gateway or a
+    // provider the fork hides.
+    async addProvider(input: { name: string; baseUrl: string; apiKey: string }): Promise<SignInResult> {
+      const provider = gateway.providerFromName(input.name)
+
+      if (RESERVED_PROVIDERS.includes(provider.id)) return { status: "reserved", providerID: provider.id }
+      const models = await withRetries(() => gateway.fetchModels(input.apiKey, input.baseUrl, fetchOpts))
+
+      if (models.length === 0) return { status: "no-models" }
+      gateway.mergeConfigFragment(
+        deps.configDir,
+        gateway.buildCustomProviderConfig({
+          providerID: provider.id,
+          name: provider.name,
+          baseUrl: input.baseUrl,
+          models,
+        }),
+      )
+
+      return {
+        status: "configured",
+        providerID: IntegrationID.make(provider.id),
+        apiKey: input.apiKey,
+        name: provider.name,
+      }
+    },
+    // The desktop face of `codevhub logout`, as in Codev v1: the SSO block leaves the shared auth file, the IdP's tokens
+    // are revoked best-effort and the next sign-in asks for credentials again. Unlike v1, which held the window only at
+    // the next launch, an SSO-issued key holds it at once: it needs a live session, so CoDev waits for a new sign-in. A
+    // key entered by hand has no session behind it and keeps working.
     async signOut() {
       stop()
       await gateway.logout(fetchOpts)
       gateway.clearSkillhubCookie()
-      set({ account: null, signIn: idle, expired: ssoIssuedKey() })
+      const creds = gateway.loadApiKey()
+
+      set({ account: null, signIn: idle, expired: !!creds?.apiKey && !creds.baseUrl })
     },
     // The stored gateway key, once per launch: a rejected key is replaced silently while the SSO session allows it,
     // and a dead session (the IdP rejected its refresh token) holds every window until the user signs in again. Later
@@ -278,7 +325,8 @@ export function createAccountController(deps: ControllerDeps) {
 
       await refreshAccount()
 
-      if (result.status === "refreshed") return { status: "refreshed", providerID: gatewayProvider, apiKey: result.apiKey }
+      if (result.status === "refreshed")
+        return { status: "refreshed", providerID: gatewayProvider, apiKey: result.apiKey }
 
       if (result.status === "ok" || result.reason === "no-key") return { status: "ok" }
 
@@ -286,14 +334,6 @@ export function createAccountController(deps: ControllerDeps) {
       set({ expired: true })
 
       return { status: "ok" }
-    },
-    // A session can die while the app stays open; the launch check alone would miss it until the next start. Only an
-    // SSO-issued key depends on the session, and only a definite rejection holds the windows.
-    async recheck() {
-      if (flow.state.expired || flow.running || !ssoIssuedKey()) return
-
-      if ((await probe()) !== "dead") return
-      set({ expired: true, account: null })
     },
   }
 }

@@ -1,18 +1,42 @@
-import { createSignal, lazy, onCleanup, Suspense } from "solid-js"
+import { createSignal, lazy, onCleanup, Show, Suspense } from "solid-js"
+import { DOCS_URL } from "@codev/brand"
 import type { IntegrationID } from "@opencode/schema/integration-id"
-import { Command, createKeyed, TitlebarItem, type Plugin } from "@opencode/plugin/gui"
-import { onIdle } from "@opencode/plugin/gui/builtin"
-import { CodevAccount, type SignInResult } from "./contract"
+import { Command, createKeyed, type Plugin } from "@opencode/plugin/gui"
+import { BuiltinSlot, onIdle } from "@opencode/plugin/gui/builtin"
+import { SkillHub } from "../codev-skillhub/contract"
+import { AccountRow } from "./account-row"
+import { CodevAccount } from "./contract"
 import type definition from "./index"
 
+// v1's waitForModel: how long a finished setup waits for the local server to list the new models, and how often it
+// looks.
+const MODELS_WAIT_MS = 15_000
+
+const MODELS_POLL_MS = 250
+
+// How long Connect provider waits for the setup dialog to close, and then for the app's connect dialog to open.
+const DIALOG_SETTLE_MS = 2_000
+
+/**
+ * Codev v1's gateway configure gate (`gateway-configure-gate.tsx`), account entry (`account-nav.tsx`) and Log
+ * in/Configure command, on the GUI plugin SDK. Desktop only: signing in needs main's access to the shared auth file.
+ */
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
-  // Signing in reads and writes the shared auth file, so it needs the desktop's main process.
   if (!ctx.desktop) return
   const account = ctx.main(CodevAccount)
   const live = ctx.use(CodevAccount)
+  const skillHub = ctx.use(SkillHub)
+
+  // The Skill Hub row shows only while the hub plugin answers, so it never offers a hub that cannot open.
+  const openSkillHub = () => {
+    const hub = skillHub()
+
+    return hub.status === "active" ? () => hub.value.open() : undefined
+  }
+
   const state = () => account.state()
   const SignInDialog = lazy(() => import("./dialog"))
-  // Load the dialog while idle, so a window held by an expired session never opens on a blank dialog.
+  // Load the dialog while idle, so a held window never opens on a blank dialog.
   onCleanup(onIdle(() => void SignInDialog.preload()))
 
   // The desktop's own server. Its ref is already authenticated in this window, so the key never passes through main.
@@ -22,21 +46,28 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       .map((id) => ctx.servers.get(id))
       .find((server) => server?.builtin)
 
+  // The models the local server offers at its default location; undefined until loaded. OpenCode's free hosted models
+  // are hidden in Codev2, so none means no provider is set up: v1's `provider.connected.length === 0`, as the TUI's
+  // gate reads it.
+  const models = () => local()?.data.location.model.list()?.length
+
+  // Loads the model list once per server connection, so the gate below has an answer to wait for.
+  createKeyed(
+    () => (local()?.connected ? local() : undefined),
+    (server) => void server.data.location.model.sync().catch(() => undefined),
+  )
+
   const fail = (error: Error) =>
     ctx.toast.show({ variant: "error", title: ctx.t("error.title"), description: error.message })
 
   // The key becomes the provider's only credential, so a new key never piles up accounts beside the old ones.
-  const storeKey = async (providerID: IntegrationID, apiKey: string) => {
+  const storeKey = async (providerID: IntegrationID, apiKey: string, label: string) => {
     const server = local()
 
     if (!server) throw new Error(ctx.t("error.server"))
     const credentials = server.client.credential
 
-    const created = await credentials.create({
-      integrationID: providerID,
-      label: ctx.t("credential.label"),
-      value: { type: "key", key: apiKey },
-    })
+    const created = await credentials.create({ integrationID: providerID, label, value: { type: "key", key: apiKey } })
 
     const entries = await credentials.list()
 
@@ -47,59 +78,108 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     )
   }
 
-  const finish = async (result: SignInResult) => {
-    if (result.status === "cancelled") return
+  // The server loads the new provider block on its own; closing before it lists models would show the gate again for
+  // the moment the list is still empty.
+  const waitForModels = async () => {
+    const deadline = Date.now() + MODELS_WAIT_MS
 
-    if (result.status === "needs-key") return void open({ expired: false, needsKey: { reason: result.reason } })
-    await storeKey(result.providerID, result.apiKey)
-    const email = state()?.account?.email
+    while (Date.now() < deadline && !ctx.signal.aborted) {
+      const server = local()
 
-    ctx.toast.show({
-      variant: "success",
-      title: ctx.t("success.title"),
-      description: email ? ctx.t("success.description", { email }) : undefined,
-    })
+      server?.data.location.model.invalidate()
+      await server?.data.location.model.sync().catch(() => undefined)
+
+      if ((models() ?? 0) > 0) return
+      await new Promise((resolve) => setTimeout(resolve, MODELS_POLL_MS))
+    }
   }
 
-  function open(input: { expired: boolean; needsKey?: { reason?: string }; onClosed?: () => void }) {
+  const configure = async (providerID: IntegrationID, apiKey: string, label: string) => {
+    await storeKey(providerID, apiKey, label)
+    await waitForModels()
+  }
+
+  const settle = async (ready: () => boolean) => {
+    const deadline = Date.now() + DIALOG_SETTLE_MS
+
+    while (!ready() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 16))
+  }
+
+  // v1 pushed the app's connect dialog over the setup dialog. Here a dialog stacked on a plugin dialog renders outside
+  // the app's routes, which the connect dialog reads, so the setup dialog closes first and the connect dialog opens
+  // alone. The gate pauses meanwhile; once the connect dialog closes with nothing set up, the setup dialog comes back,
+  // as v1's did. Without a mounted composer there is no connect command, and Settings › Providers stands in.
+  const connect = async () => {
+    hold.paused = true
+    await settle(() => !ctx.dialogs.active())
+    const opened = ctx.commands.run("provider.connect")
+
+    if (!opened) ctx.layout.settings("providers")
+
+    if (opened) await settle(() => ctx.dialogs.active())
+    hold.paused = false
+    queueMicrotask(holdWindow)
+  }
+
+  function open(held: boolean, onClosed?: () => void) {
     return ctx.dialogs.open((dialog) => (
       <Suspense>
         <SignInDialog
-          expired={input.expired}
-          needsKey={input.needsKey}
+          held={held}
+          expired={held && state()?.expired === true}
           account={account}
-          finish={finish}
+          storeKey={configure}
+          connect={() => void connect()}
           close={dialog.close}
-          onClosed={input.onClosed}
+          onClosed={onClosed}
         />
       </Suspense>
     ))
   }
 
-  const signOut = async () => {
-    const email = state()?.account?.email ?? ""
+  // v1's gate. CoDev cannot be used while no provider is set up or while the SSO session behind the gateway key is
+  // expired: whenever no dialog is open then, the setup dialog opens without a way to dismiss it, so closing it
+  // (Escape, a click outside) brings it back. Settings stays usable, since Connect provider can lead there; leaving it
+  // with nothing set up brings the dialog back. The dialog opens outside any run, so it stays through the model step
+  // once a sign-in ends the hold.
+  const held = () => (state()?.expired === true || models() === 0) && !ctx.router.path().startsWith("/settings")
 
-    const confirmed = await ctx.dialogs.confirm({
-      title: ctx.t("signOut.title"),
-      description: ctx.t("signOut.description", { email }),
-      confirm: ctx.t("signOut"),
-      danger: true,
+  const hold = { open: false, paused: false }
+
+  const [gate, setGate] = createSignal<{ close: () => void; setup: boolean }>()
+
+  const holdWindow = () => {
+    if (hold.open || hold.paused || !held() || ctx.dialogs.active()) return
+    hold.open = true
+    const setup = state()?.expired !== true
+
+    const handle = open(true, () => {
+      hold.open = false
+      setGate(undefined)
     })
 
-    if (confirmed) await account.signOut().catch(fail)
+    setGate({ close: handle.close, setup })
   }
 
-  // An expired SSO session holds the window: the dialog reopens each time it closes (Escape, a click outside) until
-  // main reports a live session, which ends this run and closes it. Each dismissal is a new key, so a new run.
-  const [dismissals, setDismissals] = createSignal(0)
-
   createKeyed(
-    () => state()?.expired === true && dismissals() + 1,
-    () => void open({ expired: true, onClosed: () => queueMicrotask(() => setDismissals((count) => count + 1)) }),
+    () => held() && !ctx.dialogs.active(),
+    () => queueMicrotask(holdWindow),
+  )
+
+  // v1: setup finished elsewhere (another window, the CLI) reaches this window through the model list, and drops the
+  // gate's dialog. A gate held by an expired session waits for this window's sign-in instead.
+  createKeyed(
+    () => {
+      const current = gate()
+
+      return current?.setup && (models() ?? 0) > 0 ? current : undefined
+    },
+    (current) => current.close(),
   )
 
   // The launch check of the stored key, once main and the local server are both up. A rejected key that the SSO
-  // session replaced is stored on the server; one it could not replace asks for a sign-in. Network trouble never acts.
+  // session replaced is stored on the server; one it could not replace opens the setup dialog. Network trouble never
+  // acts.
   createKeyed(
     () => live().status === "active" && local()?.connected === true,
     () =>
@@ -108,37 +188,34 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         .then((result) => {
           if (ctx.signal.aborted) return
 
-          if (result.status === "refreshed") return storeKey(result.providerID, result.apiKey)
+          if (result.status === "refreshed")
+            return storeKey(result.providerID, result.apiKey, ctx.t("credential.label"))
 
-          if (result.status === "rejected" && !ctx.dialogs.active()) open({ expired: false })
+          if (result.status === "rejected" && !ctx.dialogs.active()) open(false)
         })
         .catch(fail),
   )
 
-  account.on("signIn", () => open({ expired: false }))
+  account.on("signIn", () => void open(false))
 
-  ctx.add(TitlebarItem, (): TitlebarItem | undefined => {
-    const current = state()
-
-    if (!current) return
-    const signedIn = current.account
-
-    if (!signedIn)
-      return {
-        id: "account",
-        label: ctx.t("signIn"),
-        icon: "enter",
-        busy: current.signIn.phase !== "idle",
-        run: () => void open({ expired: false }),
-      }
-
-    return {
-      id: "account",
-      label: signedIn.displayName || signedIn.email,
-      title: ctx.t("account.signedIn", { email: signedIn.email }),
-      icon: "shield",
-      run: () => void signOut(),
-    }
+  // v1's account entry at the bottom of the left sidebar. Nothing shows until main has sent its state.
+  ctx.add(BuiltinSlot, {
+    at: "sidebar.footer",
+    render: () => (
+      <Show when={state()}>
+        {(current) => (
+          <AccountRow
+            account={current().account}
+            onSkillHub={openSkillHub()}
+            settingsOpen={ctx.router.path().startsWith("/settings")}
+            onSettings={() => ctx.layout.settings()}
+            onSignIn={() => void open(false)}
+            onHelp={() => ctx.system.openExternal(DOCS_URL)}
+            onSignOut={() => void account.signOut().catch(fail)}
+          />
+        )}
+      </Show>
+    ),
   })
 
   ctx.add(
@@ -147,18 +224,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       id: "sign-in",
       title: ctx.t("command.signIn"),
       group: ctx.t("command.group"),
-      run: () => void open({ expired: false }),
-    }),
-  )
-
-  ctx.add(
-    Command,
-    (): Command => ({
-      id: "sign-out",
-      title: ctx.t("command.signOut"),
-      group: ctx.t("command.group"),
-      enabled: !!state()?.account,
-      run: () => signOut(),
+      run: () => void open(false),
     }),
   )
 }

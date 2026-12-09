@@ -455,6 +455,7 @@
         "@betteroffice/fonts": "0.4.0",
         "@betteroffice/pptx": "0.2.0",
         "@betteroffice/xlsx": "0.3.0",
+        "@codev/brand": "workspace:*",
         "@codev/gateway": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@kobalte/core": "catalog:",
@@ -717,6 +718,7 @@
       "name": "@opencode/server",
       "version": "2.3.0-5",
       "dependencies": {
+        "@codev/skillhub": "workspace:*",
         "@effect/platform-node": "catalog:",
         "@effect/platform-node-shared": "catalog:",
         "@opencode/core": "workspace:*",

@@ -374,6 +374,66 @@ export type WebSearchResult = { url: string; title?: string; content?: string; t
 
 export type UsageLimitsMeter = { percent: number; limited: boolean; resetsAt: number }
 
+export type SkillStackSkillPreview = {
+  id: string
+  name: string
+  description: string
+  version: string
+  stars: number | "Infinity" | "-Infinity" | "NaN"
+  downloadCount: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export type SkillStackPreparedSkill = {
+  name: string
+  files: number | "Infinity" | "-Infinity" | "NaN"
+  bytes: number | "Infinity" | "-Infinity" | "NaN"
+  destinations: Array<string>
+  conflict: boolean
+}
+
+export type SkillStackSkipped = { name: string; reason: string }
+
+export type SkillStackInstallMode = "skip-existing" | "overwrite"
+
+export type SkillStackAgent = "claude" | "codex" | "opencode" | "codev"
+
+export type SkillHubCard = {
+  id: string
+  name: string
+  provider: string
+  description: string
+  version: string
+  publishedAt: string | null
+  downloadCount: number | "Infinity" | "-Infinity" | "NaN"
+  stars: number | "Infinity" | "-Infinity" | "NaN"
+  totalRatings: number | "Infinity" | "-Infinity" | "NaN"
+  targetRole?: string
+  author?: { name?: string; avatar?: string | null; username?: string }
+  metadata?: { tags?: Array<string>; category?: string; domain?: string; publisher?: string }
+  runtimes?: Array<{ name: string; color?: string }>
+}
+
+export type SkillHubDetail = {
+  id: string
+  name: string
+  provider: string
+  description: string
+  version: string
+  publishedAt: string | null
+  downloadCount: number | "Infinity" | "-Infinity" | "NaN"
+  stars: number | "Infinity" | "-Infinity" | "NaN"
+  totalRatings: number | "Infinity" | "-Infinity" | "NaN"
+  targetRole?: string
+  author?: { name?: string; avatar?: string | null; username?: string }
+  metadata?: { tags?: Array<string>; category?: string; domain?: string; publisher?: string }
+  runtimes?: Array<{ name: string; color?: string }>
+  slug?: string
+  displayName?: string
+  summary?: string
+  changelog?: string
+  files: Array<{ filePath: string; content: string }>
+}
+
 export type McpProtocol = "legacy" | "auto" | "2026-07-28"
 
 export type ConfigCompactionPercent = string
@@ -1001,6 +1061,46 @@ export type VcsInfo = { provider?: string; branch: VcsBranch }
 export type WebSearchProvider = { id: WebSearchID; name: string }
 
 export type UsageLimitsGo = { rolling: UsageLimitsMeter; weekly: UsageLimitsMeter; monthly: UsageLimitsMeter }
+
+export type SkillStackCard = {
+  id: string
+  slug: string
+  name: string
+  description: string
+  owner: { username?: string; firstName?: string; lastName?: string; avatarUrl?: string | null }
+  memberCount: number | "Infinity" | "-Infinity" | "NaN"
+  skillCount: number | "Infinity" | "-Infinity" | "NaN"
+  updatedAt: string | null
+  skills: Array<SkillStackSkillPreview>
+  previewTruncated: boolean
+}
+
+export type SkillStackPrepared = {
+  stagingID: string
+  slug: string
+  name?: string
+  skills: Array<SkillStackPreparedSkill>
+  conflicts: Array<string>
+  skipped: Array<SkillStackSkipped>
+  totalBytes: number | "Infinity" | "-Infinity" | "NaN"
+  expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export type SkillStackPlacement = {
+  path: string
+  mode: "store" | "symlink" | "junction" | "copy"
+  agents: Array<SkillStackAgent>
+}
+
+export type SkillHubBrowseResult = {
+  items: Array<SkillHubCard>
+  pagination: {
+    page: number | "Infinity" | "-Infinity" | "NaN"
+    limit: number | "Infinity" | "-Infinity" | "NaN"
+    total: number | "Infinity" | "-Infinity" | "NaN"
+    totalPages: number | "Infinity" | "-Infinity" | "NaN"
+  }
+}
 
 export type ConfigModelCapabilities = {
   tools?: boolean
@@ -2296,6 +2396,27 @@ export type ArtifactContent = { info: ArtifactInfo; files: { [x: string]: string
 
 export type JobInfo = JobShell | JobSubagent | JobImage
 
+export type SkillStackBrowseResult = {
+  items: Array<SkillStackCard>
+  pagination: {
+    page: number | "Infinity" | "-Infinity" | "NaN"
+    limit: number | "Infinity" | "-Infinity" | "NaN"
+    total: number | "Infinity" | "-Infinity" | "NaN"
+    totalPages: number | "Infinity" | "-Infinity" | "NaN"
+  }
+  totalStacks: number | "Infinity" | "-Infinity" | "NaN"
+}
+
+export type SkillStackInstalled = { name: string; dir: string; placements: Array<SkillStackPlacement> }
+
+export type SkillHubInstallOutcome = {
+  id: string
+  name: string
+  version?: string
+  dir: string
+  placements: Array<SkillStackPlacement>
+}
+
 export type SessionInboxMove = {
   id: SessionMessageID
   sessionID: SessionID
@@ -2622,6 +2743,11 @@ export type ConfigEntry =
           console_watches?: boolean
           mcp_events?: boolean
           full_codemode?: boolean
+          codev_gateway?: boolean
+          codev_skillhub?: boolean
+          codev_upload?: boolean
+          codev_sandbox?: boolean
+          codev_migrate_v1?: boolean
           schedules?: boolean
           part_rows?: boolean
           image_generate?: boolean | { model?: string | { providerID: string; model: string; variant?: string } }
@@ -2718,6 +2844,14 @@ export type CredentialEntry = {
 }
 
 export type FormFields1 = [FormField1, ...Array<FormField1>]
+
+export type SkillStackOutcome = {
+  slug: string
+  mode: SkillStackInstallMode
+  installed: Array<SkillStackInstalled>
+  skipped: Array<SkillStackSkipped>
+  failed: Array<{ name: string; message: string }>
+}
 
 export type AgentInfo = {
   id: AgentID
@@ -3355,6 +3489,14 @@ export type VcsInitNotSupportedError = {
 }
 export const isVcsInitNotSupportedError = (value: unknown): value is VcsInitNotSupportedError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "VcsInitNotSupportedError"
+
+export type SkillHubError = {
+  readonly _tag: "SkillHubError"
+  readonly code: "auth" | "not-found" | "already-installed" | "network" | "expired" | "unknown"
+  readonly message: string
+}
+export const isSkillHubError = (value: unknown): value is SkillHubError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "SkillHubError"
 
 export type ServerInfoOutput = ServerInfo
 
@@ -4927,6 +5069,67 @@ export type ExperimentalUsageLimitsInput = {
 }
 
 export type ExperimentalUsageLimitsOutput = { location: LocationPublicRef; data: UsageLimitsInfo | null }
+
+export type ExperimentalSkillhubStackListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly search?: string | undefined
+  readonly page?: number | undefined
+  readonly limit?: number | undefined
+}
+
+export type ExperimentalSkillhubStackListOutput = { location: LocationPublicRef; data: SkillStackBrowseResult }
+
+export type ExperimentalSkillhubStackPrepareInput = {
+  readonly slug: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly scope: "project" | "global"
+  readonly agents: ReadonlyArray<"claude" | "codex" | "opencode" | "codev">
+}
+
+export type ExperimentalSkillhubStackPrepareOutput = { location: LocationPublicRef; data: SkillStackPrepared }
+
+export type ExperimentalSkillhubStackInstallInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly stagingID: string
+  readonly mode: "skip-existing" | "overwrite"
+}
+
+export type ExperimentalSkillhubStackInstallOutput = { location: LocationPublicRef; data: SkillStackOutcome }
+
+export type ExperimentalSkillhubStackDiscardInput = {
+  readonly stagingID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalSkillhubStackDiscardOutput = void
+
+export type ExperimentalSkillhubSkillListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly search?: string | undefined
+  readonly page?: number | undefined
+  readonly limit?: number | undefined
+  readonly sort?: ("featured" | "newest" | "downloads" | "rating") | undefined
+  readonly domain?: ("developer" | "personal-assistant" | "workflow-builder") | undefined
+}
+
+export type ExperimentalSkillhubSkillListOutput = { location: LocationPublicRef; data: SkillHubBrowseResult }
+
+export type ExperimentalSkillhubSkillGetInput = {
+  readonly idOrName: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalSkillhubSkillGetOutput = { location: LocationPublicRef; data: SkillHubDetail }
+
+export type ExperimentalSkillhubSkillInstallInput = {
+  readonly id: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly scope: "project" | "global"
+  readonly agents: ReadonlyArray<"claude" | "codex" | "opencode" | "codev">
+  readonly force: boolean
+}
+
+export type ExperimentalSkillhubSkillInstallOutput = { location: LocationPublicRef; data: SkillHubInstallOutcome }
 
 export type ConfigGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 

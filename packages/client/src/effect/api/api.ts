@@ -2816,6 +2816,251 @@ export interface ExperimentalUsageApi<E = never> {
   readonly limits: ExperimentalUsageLimitsOperation<E>
 }
 
+export type ExperimentalSkillhubStackListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly search?: string | undefined
+  readonly page?: number | undefined
+  readonly limit?: number | undefined
+}
+export type ExperimentalSkillhubStackListOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly items: ReadonlyArray<{
+      readonly id: string
+      readonly slug: string
+      readonly name: string
+      readonly description: string
+      readonly owner: {
+        readonly username?: string | undefined
+        readonly firstName?: string | undefined
+        readonly lastName?: string | undefined
+        readonly avatarUrl?: string | null | undefined
+      }
+      readonly memberCount: number
+      readonly skillCount: number
+      readonly updatedAt: string | null
+      readonly skills: ReadonlyArray<{
+        readonly id: string
+        readonly name: string
+        readonly description: string
+        readonly version: string
+        readonly stars: number
+        readonly downloadCount: number
+      }>
+      readonly previewTruncated: boolean
+    }>
+    readonly pagination: {
+      readonly page: number
+      readonly limit: number
+      readonly total: number
+      readonly totalPages: number
+    }
+    readonly totalStacks: number
+  }
+}
+export type ExperimentalSkillhubStackListOperation<E = never> = (
+  input?: ExperimentalSkillhubStackListInput,
+) => Effect.Effect<ExperimentalSkillhubStackListOutput, E>
+
+export type ExperimentalSkillhubStackPrepareInput = {
+  readonly slug: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly scope: "project" | "global"
+  readonly agents: ReadonlyArray<"claude" | "codex" | "opencode" | "codev">
+}
+export type ExperimentalSkillhubStackPrepareOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly stagingID: string
+    readonly slug: string
+    readonly name?: string | undefined
+    readonly skills: ReadonlyArray<{
+      readonly name: string
+      readonly files: number
+      readonly bytes: number
+      readonly destinations: ReadonlyArray<string>
+      readonly conflict: boolean
+    }>
+    readonly conflicts: ReadonlyArray<string>
+    readonly skipped: ReadonlyArray<{ readonly name: string; readonly reason: string }>
+    readonly totalBytes: number
+    readonly expiresAt: number
+  }
+}
+export type ExperimentalSkillhubStackPrepareOperation<E = never> = (
+  input: ExperimentalSkillhubStackPrepareInput,
+) => Effect.Effect<ExperimentalSkillhubStackPrepareOutput, E>
+
+export type ExperimentalSkillhubStackInstallInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly stagingID: string
+  readonly mode: "skip-existing" | "overwrite"
+}
+export type ExperimentalSkillhubStackInstallOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly slug: string
+    readonly mode: "skip-existing" | "overwrite"
+    readonly installed: ReadonlyArray<{
+      readonly name: string
+      readonly dir: string
+      readonly placements: ReadonlyArray<{
+        readonly path: string
+        readonly mode: "store" | "symlink" | "junction" | "copy"
+        readonly agents: ReadonlyArray<"claude" | "codex" | "opencode" | "codev">
+      }>
+    }>
+    readonly skipped: ReadonlyArray<{ readonly name: string; readonly reason: string }>
+    readonly failed: ReadonlyArray<{ readonly name: string; readonly message: string }>
+  }
+}
+export type ExperimentalSkillhubStackInstallOperation<E = never> = (
+  input: ExperimentalSkillhubStackInstallInput,
+) => Effect.Effect<ExperimentalSkillhubStackInstallOutput, E>
+
+export type ExperimentalSkillhubStackDiscardInput = {
+  readonly stagingID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalSkillhubStackDiscardOutput = void
+export type ExperimentalSkillhubStackDiscardOperation<E = never> = (
+  input: ExperimentalSkillhubStackDiscardInput,
+) => Effect.Effect<ExperimentalSkillhubStackDiscardOutput, E>
+
+export type ExperimentalSkillhubSkillListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly search?: string | undefined
+  readonly page?: number | undefined
+  readonly limit?: number | undefined
+  readonly sort?: ("featured" | "newest" | "downloads" | "rating") | undefined
+  readonly domain?: ("developer" | "personal-assistant" | "workflow-builder") | undefined
+}
+export type ExperimentalSkillhubSkillListOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly items: ReadonlyArray<{
+      readonly id: string
+      readonly name: string
+      readonly provider: string
+      readonly description: string
+      readonly version: string
+      readonly publishedAt: string | null
+      readonly downloadCount: number
+      readonly stars: number
+      readonly totalRatings: number
+      readonly targetRole?: string | undefined
+      readonly author?:
+        | {
+            readonly name?: string | undefined
+            readonly avatar?: string | null | undefined
+            readonly username?: string | undefined
+          }
+        | undefined
+      readonly metadata?:
+        | {
+            readonly tags?: ReadonlyArray<string> | undefined
+            readonly category?: string | undefined
+            readonly domain?: string | undefined
+            readonly publisher?: string | undefined
+          }
+        | undefined
+      readonly runtimes?: ReadonlyArray<{ readonly name: string; readonly color?: string | undefined }> | undefined
+    }>
+    readonly pagination: {
+      readonly page: number
+      readonly limit: number
+      readonly total: number
+      readonly totalPages: number
+    }
+  }
+}
+export type ExperimentalSkillhubSkillListOperation<E = never> = (
+  input?: ExperimentalSkillhubSkillListInput,
+) => Effect.Effect<ExperimentalSkillhubSkillListOutput, E>
+
+export type ExperimentalSkillhubSkillGetInput = {
+  readonly idOrName: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalSkillhubSkillGetOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly id: string
+    readonly name: string
+    readonly provider: string
+    readonly description: string
+    readonly version: string
+    readonly publishedAt: string | null
+    readonly downloadCount: number
+    readonly stars: number
+    readonly totalRatings: number
+    readonly targetRole?: string | undefined
+    readonly author?:
+      | {
+          readonly name?: string | undefined
+          readonly avatar?: string | null | undefined
+          readonly username?: string | undefined
+        }
+      | undefined
+    readonly metadata?:
+      | {
+          readonly tags?: ReadonlyArray<string> | undefined
+          readonly category?: string | undefined
+          readonly domain?: string | undefined
+          readonly publisher?: string | undefined
+        }
+      | undefined
+    readonly runtimes?: ReadonlyArray<{ readonly name: string; readonly color?: string | undefined }> | undefined
+    readonly slug?: string | undefined
+    readonly displayName?: string | undefined
+    readonly summary?: string | undefined
+    readonly changelog?: string | undefined
+    readonly files: ReadonlyArray<{ readonly filePath: string; readonly content: string }>
+  }
+}
+export type ExperimentalSkillhubSkillGetOperation<E = never> = (
+  input: ExperimentalSkillhubSkillGetInput,
+) => Effect.Effect<ExperimentalSkillhubSkillGetOutput, E>
+
+export type ExperimentalSkillhubSkillInstallInput = {
+  readonly id: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly scope: "project" | "global"
+  readonly agents: ReadonlyArray<"claude" | "codex" | "opencode" | "codev">
+  readonly force: boolean
+}
+export type ExperimentalSkillhubSkillInstallOutput = {
+  readonly location: Location.PublicRef
+  readonly data: {
+    readonly id: string
+    readonly name: string
+    readonly version?: string | undefined
+    readonly dir: string
+    readonly placements: ReadonlyArray<{
+      readonly path: string
+      readonly mode: "store" | "symlink" | "junction" | "copy"
+      readonly agents: ReadonlyArray<"claude" | "codex" | "opencode" | "codev">
+    }>
+  }
+}
+export type ExperimentalSkillhubSkillInstallOperation<E = never> = (
+  input: ExperimentalSkillhubSkillInstallInput,
+) => Effect.Effect<ExperimentalSkillhubSkillInstallOutput, E>
+
+export interface ExperimentalSkillhubApi<E = never> {
+  readonly stack: {
+    readonly list: ExperimentalSkillhubStackListOperation<E>
+    readonly prepare: ExperimentalSkillhubStackPrepareOperation<E>
+    readonly install: ExperimentalSkillhubStackInstallOperation<E>
+    readonly discard: ExperimentalSkillhubStackDiscardOperation<E>
+  }
+  readonly skill: {
+    readonly list: ExperimentalSkillhubSkillListOperation<E>
+    readonly get: ExperimentalSkillhubSkillGetOperation<E>
+    readonly install: ExperimentalSkillhubSkillInstallOperation<E>
+  }
+}
+
 export type ConfigGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type ConfigGetOutput = ReadonlyArray<Config.Entry>
 export type ConfigGetOperation<E = never> = (input?: ConfigGetInput) => Effect.Effect<ConfigGetOutput, E>
@@ -3091,6 +3336,7 @@ export interface AppApi<E = never> {
     readonly file: ExperimentalFileApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
+    readonly skillhub: ExperimentalSkillhubApi<E>
     readonly config: ExperimentalConfigApi<E>
   }
   readonly message: MessageApi<E>

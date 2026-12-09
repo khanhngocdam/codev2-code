@@ -321,6 +321,20 @@ import type {
   WebsearchQueryOutput,
   ExperimentalUsageLimitsInput,
   ExperimentalUsageLimitsOutput,
+  ExperimentalSkillhubStackListInput,
+  ExperimentalSkillhubStackListOutput,
+  ExperimentalSkillhubStackPrepareInput,
+  ExperimentalSkillhubStackPrepareOutput,
+  ExperimentalSkillhubStackInstallInput,
+  ExperimentalSkillhubStackInstallOutput,
+  ExperimentalSkillhubStackDiscardInput,
+  ExperimentalSkillhubStackDiscardOutput,
+  ExperimentalSkillhubSkillListInput,
+  ExperimentalSkillhubSkillListOutput,
+  ExperimentalSkillhubSkillGetInput,
+  ExperimentalSkillhubSkillGetOutput,
+  ExperimentalSkillhubSkillInstallInput,
+  ExperimentalSkillhubSkillInstallOutput,
   ConfigGetInput,
   ConfigGetOutput,
   ConfigShellsOutput,
@@ -1784,6 +1798,111 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+      },
+      skillhub: {
+        stack: {
+          list: (input?: ExperimentalSkillhubStackListInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubStackListOutput>(
+              {
+                method: "GET",
+                path: `/api/experimental/skillhub/stack`,
+                query: {
+                  location: input?.["location"],
+                  search: input?.["search"],
+                  page: input?.["page"],
+                  limit: input?.["limit"],
+                },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          prepare: (input: ExperimentalSkillhubStackPrepareInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubStackPrepareOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/skillhub/stack/${encodeURIComponent(input.slug)}/prepare`,
+                query: { location: input["location"] },
+                body: { scope: input["scope"], agents: input["agents"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          install: (input: ExperimentalSkillhubStackInstallInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubStackInstallOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/skillhub/stack/install`,
+                query: { location: input["location"] },
+                body: { stagingID: input["stagingID"], mode: input["mode"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          discard: (input: ExperimentalSkillhubStackDiscardInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubStackDiscardOutput>(
+              {
+                method: "DELETE",
+                path: `/api/experimental/skillhub/stack/staging/${encodeURIComponent(input.stagingID)}`,
+                query: { location: input["location"] },
+                successStatus: 204,
+                declaredStatuses: [400, 401, 404],
+                empty: true,
+              },
+              requestOptions,
+            ),
+        },
+        skill: {
+          list: (input?: ExperimentalSkillhubSkillListInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubSkillListOutput>(
+              {
+                method: "GET",
+                path: `/api/experimental/skillhub/skill`,
+                query: {
+                  location: input?.["location"],
+                  search: input?.["search"],
+                  page: input?.["page"],
+                  limit: input?.["limit"],
+                  sort: input?.["sort"],
+                  domain: input?.["domain"],
+                },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          get: (input: ExperimentalSkillhubSkillGetInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubSkillGetOutput>(
+              {
+                method: "GET",
+                path: `/api/experimental/skillhub/skill/${encodeURIComponent(input.idOrName)}`,
+                query: { location: input["location"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+          install: (input: ExperimentalSkillhubSkillInstallInput, requestOptions?: RequestOptions) =>
+            request<ExperimentalSkillhubSkillInstallOutput>(
+              {
+                method: "POST",
+                path: `/api/experimental/skillhub/skill/${encodeURIComponent(input.id)}/install`,
+                query: { location: input["location"] },
+                body: { scope: input["scope"], agents: input["agents"], force: input["force"] },
+                successStatus: 200,
+                declaredStatuses: [400, 401, 404],
+                empty: false,
+              },
+              requestOptions,
+            ),
+        },
       },
       config: {
         update: (input: ExperimentalConfigUpdateInput, requestOptions?: RequestOptions) =>
