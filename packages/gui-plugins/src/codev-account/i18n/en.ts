@@ -37,6 +37,7 @@ export default {
   "status.setup": "Fetching gateway configuration...",
   "status.models": "Fetching models...",
   "status.configuring": "Configuring {{model}}...",
+  "status.connect": "Opening providers...",
   submit: "Submit",
   back: "Back",
   "credential.label": "CoDev gateway",

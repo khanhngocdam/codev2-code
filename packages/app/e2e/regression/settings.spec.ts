@@ -99,40 +99,62 @@ test("a settings page survives refresh", async ({ page }) => {
   await expect(page).toHaveURL("/settings?tab=appearance")
 })
 
-// The Arabic dictionary chunks: built (`_assets/ar-<hash>.js`) and dev (`.../i18n/ar.ts`), for the app and the UI.
-const arabic = /\/(?:_assets\/ar-[\w-]+\.js|i18n\/ar\.ts)(?:\?|$)/
+// The French dictionary chunks: built (`_assets/fr-<hash>.js`) and dev (`.../i18n/fr.ts`), for the app and the UI.
+const french = /\/(?:_assets\/fr-[\w-]+\.js|i18n\/fr\.ts)(?:\?|$)/
 
-async function pickArabic(page: Page) {
+async function pickFrench(page: Page) {
   const { settings } = await open(page)
   await settings.locator('[data-action="settings-language"]').click()
-  await page.getByRole("listbox").getByRole("option", { name: "العربية", exact: true }).click()
+  await page.getByRole("listbox").getByRole("option", { name: "Français", exact: true }).click()
 
   return settings
 }
 
-test("a language switch keeps settings on screen and flips direction only with the new strings", async ({ page }) => {
-  const chunks = await holdRoute(page, arabic)
+test("the language picker offers Codev's five languages in alphabetical order", async ({ page }) => {
+  const { settings } = await open(page)
+  await settings.locator('[data-action="settings-language"]').click()
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveText([
+    "English",
+    "Español",
+    "Français",
+    "Tiếng Việt",
+    "简体中文",
+  ])
+})
+
+test.describe("with a system language the picker does not offer", () => {
+  test.use({ locale: "ja-JP" })
+
+  test("starts in English", async ({ page }) => {
+    const { settings } = await open(page)
+    await expect(page.locator("html")).toHaveAttribute("lang", "en")
+    await expect(settings.locator('[data-action="settings-language"]')).toContainText("English")
+  })
+})
+
+test("a language switch keeps settings on screen and changes the page language only with the new strings", async ({
+  page,
+}) => {
+  const chunks = await holdRoute(page, french)
   const html = page.locator("html")
-  const settings = await pickArabic(page)
+  const settings = await pickFrench(page)
   await chunks.arrived
 
   await expect(settings.getByText("Language", { exact: true })).toBeVisible()
-  await expect(html).toHaveAttribute("dir", "ltr")
   await expect(html).toHaveAttribute("lang", "en")
 
   chunks.release()
-  await expect(settings.getByText("اللغة", { exact: true })).toBeVisible()
-  await expect(html).toHaveAttribute("dir", "rtl")
-  await expect(html).toHaveAttribute("lang", "ar")
+  await expect(settings.getByText("Langue", { exact: true })).toBeVisible()
+  await expect(html).toHaveAttribute("lang", "fr")
 })
 
 test("a language whose chunk fails to load keeps English and says so", async ({ page }) => {
-  await page.route(arabic, (route) => route.abort("failed"))
-  const settings = await pickArabic(page)
+  await page.route(french, (route) => route.abort("failed"))
+  const settings = await pickFrench(page)
 
-  await expect(page.getByText("Failed to load العربية", { exact: true })).toBeVisible()
+  await expect(page.getByText("Failed to load Français", { exact: true })).toBeVisible()
   await expect(settings.getByText("Language", { exact: true })).toBeVisible()
-  await expect(page.locator("html")).toHaveAttribute("dir", "ltr")
+  await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(settings.locator('[data-action="settings-language"]')).toContainText("English")
 })
 

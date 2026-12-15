@@ -14,8 +14,12 @@ const MODELS_WAIT_MS = 15_000
 
 const MODELS_POLL_MS = 250
 
-// How long Connect provider waits for the setup dialog to close, and then for the app's connect dialog to open.
+// How long Connect provider waits for Settings to open when there is no connect command.
 const DIALOG_SETTLE_MS = 2_000
+
+// How long the setup dialog waits for the app's connect dialog to replace it. The command loads that dialog lazily, and
+// a cold load (the first one in a dev session, or on a slow disk) takes seconds.
+const CONNECT_OPEN_MS = 15_000
 
 /**
  * Codev v1's gateway configure gate (`gateway-configure-gate.tsx`), account entry (`account-nav.tsx`) and Log
@@ -99,26 +103,32 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     await waitForModels()
   }
 
-  const settle = async (ready: () => boolean) => {
-    const deadline = Date.now() + DIALOG_SETTLE_MS
+  const settle = async (ready: () => boolean, ms: number) => {
+    const deadline = Date.now() + ms
 
     while (!ready() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 16))
   }
 
-  // v1 pushed the app's connect dialog over the setup dialog. Here a dialog stacked on a plugin dialog renders outside
-  // the app's routes, which the connect dialog reads, so the setup dialog closes first and the connect dialog opens
-  // alone. The gate pauses meanwhile; once the connect dialog closes with nothing set up, the setup dialog comes back,
-  // as v1's did. Without a mounted composer there is no connect command, and Settings › Providers stands in.
-  const connect = async () => {
+  // The setup dialog stays up, busy, until the app's connect dialog replaces it, and returns to its menu if that never
+  // happens. The gate pauses meanwhile; once the connect dialog closes with nothing set up, the setup dialog comes back,
+  // as v1's did. Without a mounted composer there is no connect command: the setup dialog closes and Settings ›
+  // Providers stands in, opened before the gate resumes so the dialog does not come back over it.
+  const connect = async (setup: { replaced: () => boolean; close: () => void }) => {
     hold.paused = true
-    await settle(() => !ctx.dialogs.active())
     const opened = ctx.commands.run("provider.connect")
 
-    if (!opened) ctx.layout.settings("providers")
+    if (opened) await settle(setup.replaced, CONNECT_OPEN_MS)
 
-    if (opened) await settle(() => ctx.dialogs.active())
+    if (!opened) {
+      setup.close()
+      ctx.layout.settings("providers")
+      await settle(() => ctx.router.path().startsWith("/settings"), DIALOG_SETTLE_MS)
+    }
+
     hold.paused = false
     queueMicrotask(holdWindow)
+
+    return opened && setup.replaced()
   }
 
   function open(held: boolean, onClosed?: () => void) {
@@ -129,7 +139,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           expired={held && state()?.expired === true}
           account={account}
           storeKey={configure}
-          connect={() => void connect()}
+          connect={(replaced) => connect({ replaced, close: dialog.close })}
           close={dialog.close}
           onClosed={onClosed}
         />

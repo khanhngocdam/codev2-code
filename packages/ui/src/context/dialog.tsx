@@ -241,7 +241,11 @@ function init(container: () => HTMLElement | undefined) {
   return {
     dispatch,
     active: () => selectTopDialog(machine()),
-    /** Stacked dialogs render under the owner of the dialog below, so they see the same context. */
+    /**
+     * A dialog opened from inside another renders under the owner of the dialog below, so it sees the same context and
+     * outlives a dialog it replaces. One opened from outside every dialog keeps its caller's owner: the dialog below may
+     * come from another tree, such as a plugin host above the router, and lack the context the caller relies on.
+     */
     base: () => layers().at(-1)?.owner,
     open: (mode: "show" | "push", request: DialogRequest, id: string | undefined, aborted: boolean) =>
       dispatch({ type: "open", mode, id: id ?? uuid(), aborted, focus: captureFocus(), request }),
@@ -330,12 +334,12 @@ export function useDialog() {
      * signal aborts, the open neither mounts nor replaces anything and onClose runs as for a replaced dialog.
      */
     show(element: DialogElement, onClose?: () => void, id?: string, signal?: AbortSignal) {
-      const base = ctx.base() ?? owner
+      const base = (layer && ctx.base()) || owner
 
       return startTransition(() => ctx.open("show", { element, owner: base, onClose }, id, !!signal?.aborted))
     },
     push(element: DialogElement, onClose?: () => void, id?: string, signal?: AbortSignal) {
-      const base = ctx.base() ?? owner
+      const base = (layer && ctx.base()) || owner
 
       return startTransition(() => ctx.open("push", { element, owner: base, onClose }, id, !!signal?.aborted))
     },

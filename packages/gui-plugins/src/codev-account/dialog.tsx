@@ -14,8 +14,8 @@ export type SignInDialogProps = {
   readonly account: IpcClient<typeof CodevAccount.spec>
   /** Stores a key as the provider's credential on the local server and waits until it lists models; lives in the window entry. */
   readonly storeKey: (providerID: IntegrationID, apiKey: string, label: string) => Promise<void>
-  /** Opens the app's own provider connect flow. */
-  readonly connect: () => void
+  /** Opens the app's own provider connect flow; true once its dialog replaced this one. */
+  readonly connect: (replaced: () => boolean) => Promise<boolean>
   /** Closes this dialog. */
   readonly close: () => void
   /** Runs once the dialog is gone, however it closed. */
@@ -46,7 +46,12 @@ export default function SignInDialog(props: SignInDialogProps) {
   const [key, setKey] = createSignal("")
   const [custom, setCustom] = createSignal({ name: "", baseUrl: "", apiKey: "" })
 
-  onCleanup(() => props.onClosed?.())
+  const mounted = { current: true }
+
+  onCleanup(() => {
+    mounted.current = false
+    props.onClosed?.()
+  })
 
   // Main runs one sign-in for every window, so the browser step reads its state, not this dialog's.
   const browserUrl = () => {
@@ -137,8 +142,10 @@ export default function SignInDialog(props: SignInDialogProps) {
     run(ctx.t("status.configuring", { model }), () => props.account.complete(model), model)
 
   const openConnect = () => {
-    props.close()
-    props.connect()
+    setStep({ kind: "busy", text: ctx.t("status.connect") })
+    void props.connect(() => !mounted.current).then((replaced) => {
+      if (!replaced && mounted.current) setStep({ kind: "menu" })
+    })
   }
 
   const copy = (link: string) =>

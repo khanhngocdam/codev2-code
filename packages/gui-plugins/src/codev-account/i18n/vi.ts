@@ -37,6 +37,7 @@ export default {
   "status.setup": "Đang lấy cấu hình gateway...",
   "status.models": "Đang lấy danh sách model...",
   "status.configuring": "Đang cấu hình {{model}}...",
+  "status.connect": "Đang mở danh sách provider...",
   submit: "Gửi",
   back: "Quay lại",
   "credential.label": "CoDev gateway",

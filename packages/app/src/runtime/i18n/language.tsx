@@ -91,7 +91,8 @@ function cookie(locale: Locale) {
   return `oc_locale=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax`
 }
 
-const LOCALES: readonly Locale[] = DESKTOP_NATIVE_LOCALES
+// Codev fork: the languages Codev offers, sorted by the label the picker shows. Upstream's other dictionaries stay.
+const LOCALES: readonly Locale[] = ["en", "es", "fr", "vi", "zh"]
 
 const LocaleSchema = Schema.Literals(DESKTOP_NATIVE_LOCALES)
 
@@ -209,7 +210,10 @@ function detectLocale(): Locale {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- probing for a browser global
   if (typeof navigator !== "object") return "en"
 
-  return detectDesktopNativeLocale(navigator.languages?.length ? navigator.languages : [navigator.language])
+  const tags = navigator.languages?.length ? navigator.languages : [navigator.language]
+
+  // Codev fork: skip system languages the picker does not offer.
+  return tags.map((tag) => detectDesktopNativeLocale([tag])).find((locale) => LOCALES.includes(locale)) ?? "en"
 }
 
 export function normalizeLocale(value: string): Locale {
