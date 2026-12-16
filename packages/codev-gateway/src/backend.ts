@@ -88,6 +88,57 @@ export async function fetchCodevConfig(accessToken: string, opts?: FetchOptions)
   }
 }
 
+// One AIGW limit, in dollars. Wire contract with codev-backend/src/usage.ts.
+export interface UsageLimit {
+  spent: number
+  limit: number
+  // ISO 8601 UTC; null when AIGW names no reset time.
+  resetsAt: string | null
+  // How long the limit runs before it resets, as AIGW writes it: 5h, 1d, 1w or 1mo. See limitPeriod in usage.ts.
+  duration: string
+}
+
+// null means the backend reports no such limit for this user. The names are the periods AIGW started with: `fiveHour`
+// is the limit on the user's key and `weekly` the one on their team, whatever `duration` each has now.
+export interface UsageLimits {
+  fiveHour: UsageLimit | null
+  weekly: UsageLimit | null
+}
+
+// The signed-in user's own limits (backend GET /usage/limits). Returns null when
+// this backend cannot report any: an older one without the route (404), or one
+// with no AIGW address configured (503 `usage_unconfigured`). Callers hide the
+// feature then; every other failure throws.
+export async function fetchUsageLimits(accessToken: string, opts?: FetchOptions): Promise<UsageLimits | null> {
+  const fetchImpl = opts?.fetchImpl ?? fetch
+  const res = await fetchImpl(`${BACKEND_URL}/usage/limits`, {
+    headers: { accept: "application/json", Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
+  })
+  if (res.status === 404) return null
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as ErrorResponse
+    if (body.code === "usage_unconfigured") return null
+    const reason = body.error || res.statusText
+    throw new BackendError(`Backend /usage/limits failed (${res.status}): ${reason}`, res.status, reason, body.code)
+  }
+  const data = (await res.json()) as Partial<UsageLimits>
+  return { fiveHour: usageLimit(data.fiveHour, "5h"), weekly: usageLimit(data.weekly, "1w") }
+}
+
+// A backend before 0.1.8 names no duration, and reports these two only.
+function usageLimit(value: UsageLimit | null | undefined, duration: string): UsageLimit | null {
+  if (!value) return null
+  if (typeof value.spent !== "number" || typeof value.limit !== "number")
+    throw new Error("Backend /usage/limits returned an unreadable limit")
+  return {
+    spent: value.spent,
+    limit: value.limit,
+    resetsAt: value.resetsAt ?? null,
+    duration: value.duration ?? duration,
+  }
+}
+
 export interface AnalysisBackendSession {
   access_token: string
   refresh_token?: string
@@ -195,6 +246,61 @@ export async function fetchModelWindows(
   } catch {
     return {}
   }
+}
+
+/** What a model costs in US dollars per million tokens, shaped like `cost` in the config. */
+export interface ModelCost {
+  input: number
+  output: number
+  cache?: { read?: number; write?: number }
+}
+
+/**
+ * The gateway's prices per model id, from LiteLLM's /v1/model/info. The gateway leaves the cost out of streamed
+ * answers (LiteLLM adds it from 1.101), so the app works it out from these. A model served by several deployments has
+ * one entry each and may have several prices; the highest one counts, so the app never shows less than was charged.
+ * Like fetchModelWindows this never throws: without prices a session shows no cost, and everything else works.
+ *
+ * @param apiKey - The user's gateway key.
+ * @param baseUrl - The gateway URL, with or without /v1.
+ */
+export async function fetchModelCosts(
+  apiKey: string,
+  baseUrl: string,
+  opts?: FetchOptions,
+): Promise<Record<string, ModelCost>> {
+  const fetchImpl = opts?.fetchImpl ?? fetch
+  try {
+    const res = await fetchImpl(gatewayV1Url(baseUrl, "model/info"), {
+      headers: { accept: "application/json", Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
+    })
+    if (!res.ok) return {}
+    const data = (await res.json()) as {
+      data?: Array<{ model_name?: string; model_info?: Record<string, unknown> | null }>
+    }
+    const out: Record<string, ModelCost> = {}
+    for (const entry of data.data ?? []) {
+      const input = perMillion(entry.model_info?.input_cost_per_token)
+      const output = perMillion(entry.model_info?.output_cost_per_token)
+      if (!entry.model_name || input === undefined || output === undefined) continue
+      const known = out[entry.model_name]
+      if (known && known.input + known.output >= input + output) continue
+      const read = perMillion(entry.model_info?.cache_read_input_token_cost)
+      const write = perMillion(entry.model_info?.cache_creation_input_token_cost)
+      const cache = { ...(read === undefined ? {} : { read }), ...(write === undefined ? {} : { write }) }
+      out[entry.model_name] = { input, output, ...(Object.keys(cache).length === 0 ? {} : { cache }) }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+// Rounded, so 1.5e-7 becomes 0.15 and not a neighbouring float that would look like a new price on every launch.
+function perMillion(perToken: unknown) {
+  if (typeof perToken !== "number" || !Number.isFinite(perToken) || perToken < 0) return
+  return Number((perToken * 1_000_000).toFixed(6))
 }
 
 // Validates a key against the gateway's /key/info endpoint (LiteLLM): true on

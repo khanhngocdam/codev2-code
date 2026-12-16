@@ -18,6 +18,7 @@
     "@typescript/native": "catalog:"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./usage": "./src/usage.ts"
   }
 }

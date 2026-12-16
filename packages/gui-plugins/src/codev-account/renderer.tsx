@@ -1,12 +1,13 @@
 import { createSignal, lazy, onCleanup, Show, Suspense } from "solid-js"
 import { DOCS_URL } from "@codev/brand"
 import type { IntegrationID } from "@opencode/schema/integration-id"
-import { Command, createKeyed, type Plugin } from "@opencode/plugin/gui"
+import { Command, createKeyed, SettingsPage, type Plugin } from "@opencode/plugin/gui"
 import { BuiltinSlot, onIdle } from "@opencode/plugin/gui/builtin"
 import { SkillHub } from "../codev-skillhub/contract"
 import { AccountRow } from "./account-row"
 import { CodevAccount } from "./contract"
 import type definition from "./index"
+import { createUsage, limitTitle } from "./usage"
 
 // v1's waitForModel: how long a finished setup waits for the local server to list the new models, and how often it
 // looks.
@@ -42,6 +43,9 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const SignInDialog = lazy(() => import("./dialog"))
   // Load the dialog while idle, so a held window never opens on a blank dialog.
   onCleanup(onIdle(() => void SignInDialog.preload()))
+  const UsagePage = lazy(() => import("./usage-page"))
+  // The page is small; load it while idle so Settings opens on it without a blank.
+  onCleanup(onIdle(() => void UsagePage.preload()))
 
   // The desktop's own server. Its ref is already authenticated in this window, so the key never passes through main.
   const local = () =>
@@ -208,6 +212,60 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
   account.on("signIn", () => void open(false))
 
+  const usage = createUsage({
+    email: () => state()?.account?.email,
+    server: local,
+    read: (signal) => account.usage({ signal }),
+  })
+
+  const openUsage = () => ctx.layout.settings("usage")
+
+  // The usage page and its command exist only while there are limits to show, as the ring does.
+  createKeyed(
+    () => usage.value() !== undefined,
+    () => {
+      ctx.add(SettingsPage, {
+        id: "usage",
+        group: "top",
+        icon: "gauge",
+        get title() {
+          return ctx.t("usage.page.title")
+        },
+        get entries() {
+          const limits = usage.value()
+
+          return [
+            { id: "usage", title: ctx.t("usage.page.title"), keywords: "limit quota rate hạn mức" },
+            ...(limits?.fiveHour ? [{ id: "usage-key", title: limitTitle(ctx, "key", limits.fiveHour) }] : []),
+            ...(limits?.weekly ? [{ id: "usage-team", title: limitTitle(ctx, "team", limits.weekly) }] : []),
+          ]
+        },
+        render: () => (
+          <Suspense>
+            <Show when={usage.value()}>
+              {(value) => <UsagePage usage={value()} stale={usage.stale()} onOpen={usage.refresh} />}
+            </Show>
+          </Suspense>
+        ),
+      })
+      ctx.add(
+        Command,
+        (): Command => ({
+          id: "usage",
+          title: ctx.t("command.usage"),
+          group: ctx.t("command.group"),
+          run: openUsage,
+        }),
+      )
+    },
+  )
+
+  const ring = () => {
+    const value = usage.value()
+
+    return value && { usage: value, stale: usage.stale(), onOpen: usage.refresh, onSeeAll: openUsage }
+  }
+
   // v1's account entry at the bottom of the left sidebar. Nothing shows until main has sent its state.
   ctx.add(BuiltinSlot, {
     at: "sidebar.footer",
@@ -216,6 +274,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         {(current) => (
           <AccountRow
             account={current().account}
+            usage={ring()}
             onSkillHub={openSkillHub()}
             settingsOpen={ctx.router.path().startsWith("/settings")}
             onSettings={() => ctx.layout.settings()}

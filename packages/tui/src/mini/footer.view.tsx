@@ -11,6 +11,7 @@
 import { useRenderer, useTerminalDimensions } from "@opentui/solid"
 import { RGBA, TextBuffer, TextBufferView } from "@opentui/core"
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+import { formatSessionCost } from "@codev/gateway/usage"
 import { OneCellSpinner } from "../component/one-cell-spinner"
 import { WORK_SPINNERS, SEED_LAUNCH, SEED_MONO } from "../ui/one-cell-motion"
 import { entrySplashLayout } from "./splash"
@@ -62,8 +63,6 @@ import type {
   RunTuiConfig,
 } from "./types"
 import type { RunTheme } from "./theme"
-
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 
 const EMPTY_BORDER = {
   topLeft: "",
@@ -211,7 +210,7 @@ export function RunFooterView(props: RunFooterViewProps) {
     const current = usage()
     return current && current.tokens > 0 ? formatContextUsage(current.tokens, current.percent) : ""
   })
-  const cost = createMemo(() => (usage()?.cost ? money.format(usage()!.cost!) : ""))
+  const cost = createMemo(() => (usage()?.cost ? formatSessionCost("en-US", usage()!.cost!) : ""))
   const takeover = createMemo(() => exiting() || (busy() && armed()) || !!props.state().notice.trim())
   const footerDetails = createMemo(() => props.miniSettings().footer === "show" && !takeover())
   const interruptLabel = createMemo(() => {

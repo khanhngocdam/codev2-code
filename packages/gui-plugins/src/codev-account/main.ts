@@ -31,6 +31,7 @@ const setup: Plugin.MainSetup = (ctx) => {
     addProvider: (input) => controller.addProvider(input),
     signOut: () => controller.signOut(),
     check: () => controller.check(),
+    usage: () => controller.usage(),
   })
 
   ctx.onCleanup(controller.subscribe(() => provider.changed()))
@@ -38,6 +39,9 @@ const setup: Plugin.MainSetup = (ctx) => {
   void controller
     .refreshAccount()
     .catch((error: Error) => log.write("warn", "codev account read failed", { error: error.message }))
+  void controller
+    .refreshCosts()
+    .catch((error: Error) => log.write("warn", "codev model prices not updated", { error: error.message }))
 
   // Codev v1's "Log in/Configure": in the macOS app menu and the Windows File menu, right under Settings. Linux has no
   // Settings item in File, so the item goes at the end there.

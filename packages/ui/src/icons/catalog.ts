@@ -186,6 +186,10 @@ const icons = {
     viewBox: "0 0 20 20",
     body: `<path d="M7 14.5H13M7 7.99512H10.0049M10.0049 7.99512H13M10.0049 7.99512V5M10.0049 7.99512V11M18 18V2L2 2L2 18H18Z" stroke="currentColor"/>`,
   },
+  gauge: {
+    viewBox: "0 0 16 16",
+    body: `<path d="M4.14 13.3A6 6 0 1 1 11.86 13.3M8 5.5V9" stroke="currentColor" stroke-linecap="round"/>`,
+  },
   "window-analytics": {
     viewBox: "0 0 16 16",
     body: `<path d="M14.5 9.8333V13.5H1.5V2.5H7.1667M9.5 2.5V7.5H14.5V2.5H9.5Z" stroke="currentColor" stroke-miterlimit="10" stroke-linecap="square"/>`,

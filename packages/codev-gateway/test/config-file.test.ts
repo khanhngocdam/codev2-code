@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parse } from "jsonc-parser"
 import { buildGatewayConfig } from "../src/config-block"
-import { mergeConfigFragment } from "../src/config-file"
+import { mergeConfigFragment, updateModelCosts } from "../src/config-file"
 import { resetModelLimitsCache } from "../src/model-limits"
 
 let dir: string
@@ -59,5 +59,42 @@ describe("mergeConfigFragment", () => {
     expect(config.providers.other).toEqual({ name: "Other" })
     // The provider entry is replaced whole, so stale models do not linger.
     expect(Object.keys(config.providers.aigw.models)).toEqual(["m1", "m2"])
+  })
+})
+
+describe("updateModelCosts", () => {
+  const cost = { input: 0.15, output: 0.5, cache: { read: 0.03 } }
+
+  test("adds prices to the models of a user who signed in before, and keeps the rest of the file", () => {
+    const file = mergeConfigFragment(dir, fragment())
+    writeFileSync(file, readFileSync(file, "utf8").replace("{", "{\n  // keep me"))
+    const before = parse(readFileSync(file, "utf8"))
+
+    expect(updateModelCosts(dir, { m1: cost, unlisted: cost })).toBe(true)
+
+    const text = readFileSync(file, "utf8")
+    expect(text).toContain("// keep me")
+    before.providers.aigw.models.m1.cost = cost
+    expect(parse(text)).toEqual(before)
+  })
+
+  test("writes a changed price, and leaves the file alone when nothing changed", () => {
+    const file = mergeConfigFragment(dir, fragment())
+    updateModelCosts(dir, { m1: cost })
+    const text = readFileSync(file, "utf8")
+
+    expect(updateModelCosts(dir, { m1: cost })).toBe(false)
+    expect(updateModelCosts(dir, {})).toBe(false)
+    expect(readFileSync(file, "utf8")).toBe(text)
+
+    expect(updateModelCosts(dir, { m1: { input: 0.3, output: 1.2 } })).toBe(true)
+    expect(parse(readFileSync(file, "utf8")).providers.aigw.models.m1.cost).toEqual({ input: 0.3, output: 1.2 })
+  })
+
+  test("does nothing without a config file or a gateway block", () => {
+    expect(updateModelCosts(dir, { m1: cost })).toBe(false)
+    expect(existsSync(join(dir, "opencode.jsonc"))).toBe(false)
+    writeFileSync(join(dir, "opencode.jsonc"), "{}\n")
+    expect(updateModelCosts(dir, { m1: cost })).toBe(false)
   })
 })

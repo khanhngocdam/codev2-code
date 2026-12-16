@@ -67,15 +67,17 @@ import { DialogModel } from "./component/dialog-model"
 import { useConnected } from "./component/use-connected"
 import { DialogMcp } from "./component/dialog-mcp"
 import { DialogUsage } from "./component/usage"
+import { DialogCodevUsage, useCodevUsage } from "./component/codev-usage"
 import { DialogStatus } from "./component/dialog-status"
 import { DialogConfig } from "./component/dialog-config"
 import { DialogDebug } from "./component/dialog-debug"
 import { DialogPair } from "./component/dialog-pair"
 import { DialogHighlights } from "./component/dialog-highlights"
 import { DialogConfigure, replaceCredential } from "./component/dialog-configure"
-import { ensureGatewayKey, GATEWAY_PROVIDER, loadAuth } from "@codev/gateway"
+import { ensureGatewayKey, GATEWAY_PROVIDER, loadAuth, refreshModelCosts } from "@codev/gateway"
 import { shouldNudgeSignIn } from "@codev/upload/nudge"
 import { shouldOpenConfigure, shouldOpenConfigureGate } from "./util/configure-gate"
+import { readUsage, withSession } from "./util/codev-usage"
 import { claim } from "./util/highlights"
 import { DialogThemeList } from "./component/dialog-theme-list"
 import { DialogHelp } from "./ui/dialog-help"
@@ -774,7 +776,7 @@ function App() {
     if (keyChecked || !plugins.ready() || client.connection.status() !== "connected") return
     if (process.env.CODEV_CONFIGURE_GATE === "0" || !terminalEnvironment.localServer) return
     keyChecked = true
-    void ensureGatewayKey()
+    void withSession(() => ensureGatewayKey())
       .then(async (result) => {
         if (result.status === "refreshed")
           return replaceCredential(
@@ -786,7 +788,15 @@ function App() {
         if (result.reason === "rejected" && dialog.stack.length === 0) dialog.replace(() => <DialogConfigure />)
       })
       .catch(toast.error)
+      // After the check, so a key or session it replaced is the one that asks. Neither is worth interrupting the user.
+      .then(() =>
+        Promise.allSettled([refreshModelCosts(process.env.OPENCODE_CONFIG_DIR ?? Global.Path.config), readUsage()]),
+      )
+      .catch(() => undefined)
   })
+
+  // Codev: the limits belong to the user signed in on this machine, whose key a remote server does not use.
+  if (process.env.CODEV_CONFIGURE_GATE !== "0" && terminalEnvironment.localServer) useCodevUsage()
 
   // Codev: the background stats push records a dead SSO session; remind the user once per launch until they sign in.
   let nudged = false
@@ -1038,7 +1048,9 @@ function App() {
         category: "Agent",
         slash: { name: "usage" },
         run: () => {
-          dialog.replace(() => <DialogUsage />)
+          // Codev: OpenCode Console's limits only for a user signed in there; everyone else has AIGW's.
+          const workspace = data.location.usage.limits(location.ref ?? data.location.default())
+          dialog.replace(() => (workspace ? <DialogUsage /> : <DialogCodevUsage />))
         },
       },
       {

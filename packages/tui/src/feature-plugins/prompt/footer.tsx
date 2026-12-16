@@ -1,4 +1,5 @@
 import { Plugin } from "@opencode/plugin/tui"
+import { formatSessionCost } from "@codev/gateway/usage"
 import { createMemo, createSignal, Match, Show, Switch } from "solid-js"
 import { contextUsage, formatContextUsage } from "../../util/session"
 import { useTerminalDimensions } from "@opentui/solid"
@@ -6,11 +7,8 @@ import { TextAttributes } from "@opentui/core"
 import { useInteractivity } from "../../context/interactivity"
 import { stringWidth } from "../../util/string-width"
 import { createGoal, GoalStatus } from "./goal"
-
-const money = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-})
+import { CodevUsageLink } from "../../component/codev-usage"
+import { usageLabel } from "../../util/codev-usage"
 
 export function PromptFooter(props: {
   context: Plugin.Context
@@ -46,7 +44,7 @@ export function PromptFooter(props: {
     const cost = props.context.data.session.cost(props.sessionID)
     return [
       usage ? formatContextUsage(usage.tokens, usage.percent) : undefined,
-      cost > 0 ? money.format(cost) : undefined,
+      cost > 0 ? formatSessionCost("en-US", cost) : undefined,
     ].filter((item): item is string => Boolean(item))
   })
   const live = createMemo(() => Boolean(subagents() || shells()))
@@ -62,6 +60,17 @@ export function PromptFooter(props: {
       usage: status(),
       shortcuts: command ? [`${command} commands`] : [],
     })
+  })
+  // Codev: the AIGW limits are the first to go on a tight line. 28 is the prompt's padding and 20 columns of the path.
+  const limits = createMemo(() => {
+    const line = [
+      live() ? `${shortcut("session.child.first") ?? ""} ${subagents() || ""} · ${shells() || ""}` : "",
+      goal() ? "◎ goal paused" : "",
+      ...(status().length > 0 ? status() : [`${shortcut("agent.cycle") ?? ""} agents`]),
+      usageLabel().text,
+      `${shortcut("command.palette.show") ?? ""} commands`,
+    ]
+    return stringWidth(line.filter(Boolean).join(" · ")) <= dimensions().width - 28
   })
 
   return (
@@ -119,6 +128,9 @@ export function PromptFooter(props: {
             </text>
           </Match>
         </Switch>
+        <Show when={props.showDetails && limits()}>
+          <CodevUsageLink context={props.context} />
+        </Show>
         <Show when={props.showDetails && layout().shortcuts}>
           <text
             fg={interactive() ? props.context.theme.text.base : props.context.theme.text.action.primary.disabled}

@@ -2,10 +2,13 @@ import { Show } from "solid-js"
 import { usePlugin, type IconName } from "@opencode/plugin/gui"
 import type { Account } from "./contract"
 import type definition from "./index"
+import { UsageRing, type UsageRingProps } from "./usage-ring"
 
 export type AccountRowProps = {
   /** The signed-in account; null while signed out. */
   readonly account: Account | null
+  /** The account's usage limits; undefined while there are none to show, which hides the ring. */
+  readonly usage?: UsageRingProps
   /** Opens the Skill Hub; undefined while the Skill Hub plugin is not active, which hides its row. */
   readonly onSkillHub?: () => void
   /** Settings is the open page. */
@@ -25,7 +28,7 @@ export type AccountRowProps = {
  * (`account-nav.tsx`).
  * Signed out, a Log in row opens the setup dialog; signed in, the initials avatar with the name, and a menu that holds
  * the email, Help and Log out. v1 opened that menu from the avatar itself; the SDK's menu opens from its own button,
- * so it sits beside the name. The rows take the look of the sidebar's own actions.
+ * so it sits beside the name, after the usage ring, which v1 did not have. The rows take the look of the sidebar's own actions.
  */
 export function AccountRow(props: AccountRowProps) {
   const ctx = usePlugin<typeof definition>()
@@ -64,6 +67,16 @@ export function AccountRow(props: AccountRowProps) {
             <span class="min-w-0 flex-1 truncate text-13-medium text-v2-text-text-strong" title={account().email}>
               {account().displayName || account().email}
             </span>
+            <Show when={props.usage}>
+              {(usage) => (
+                <UsageRing
+                  usage={usage().usage}
+                  stale={usage().stale}
+                  onOpen={usage().onOpen}
+                  onSeeAll={usage().onSeeAll}
+                />
+              )}
+            </Show>
             <ui.Menu
               label={ctx.t("account")}
               placement="top-start"
@@ -84,8 +97,8 @@ export function AccountRow(props: AccountRowProps) {
   )
 }
 
-// v1's initials: the first letters of the first and last words, so a family-name-first name such as "Nguyễn Hoàng
-// Minh" gives NM; one word gives its first two characters; the email's local part stands in for a missing name.
+// v1's initials: the first letters of the first and last words, so a family-name-first name such as "Đàm Ngọc
+// Khánh" gives ĐK; one word gives its first two characters; the email's local part stands in for a missing name.
 // Array.from splits by code point, so letters outside the BMP survive.
 function initials(account: Account) {
   const words = (account.displayName.trim() || account.email.split("@")[0] || "").split(/\s+/).filter(Boolean)

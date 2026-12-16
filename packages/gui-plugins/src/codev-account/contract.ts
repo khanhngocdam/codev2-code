@@ -69,6 +69,30 @@ export const KeyCheck = Schema.Union([
 
 export type KeyCheck = typeof KeyCheck.Type
 
+/** One usage limit AIGW enforces for the user, in dollars. */
+export const UsageLimit = Schema.Struct({
+  spent: Schema.Finite,
+  limit: Schema.Finite,
+  /** When the spend returns to zero, as an ISO 8601 time; null when AIGW names none. */
+  resetsAt: Schema.NullOr(Schema.String),
+  /** How long the limit runs before it resets, as AIGW writes it, such as `5h` or `1w`. */
+  duration: Schema.String,
+})
+
+export type UsageLimit = typeof UsageLimit.Type
+
+/** The signed-in user's usage limits. A limit is null when the backend reports none. */
+export const Usage = Schema.Struct({
+  /** Whose limits these are, so a window never shows them to the next account. */
+  email: Schema.String,
+  /** The limit on the user's key: 5 hours at first, now whatever its `duration` says. */
+  fiveHour: Schema.NullOr(UsageLimit),
+  /** The limit on the user's team membership: a week at first, now whatever its `duration` says. */
+  weekly: Schema.NullOr(UsageLimit),
+})
+
+export type Usage = typeof Usage.Type
+
 /** CoDev sign-in, sign-out and the gateway key, which need Node and the shared auth file in main. */
 export const CodevAccount = Ipc.define({
   id: "codev-account",
@@ -93,6 +117,11 @@ export const CodevAccount = Ipc.define({
     signOut: {},
     /** Checks the stored gateway key once per launch. Later calls answer `ok`. */
     check: { output: KeyCheck },
+    /**
+     * Reads the user's usage limits. Null when the CoDev backend cannot report any; rejects while it cannot be
+     * reached or nobody is signed in.
+     */
+    usage: { output: Schema.NullOr(Usage) },
   },
   events: {
     /** The app menu asks this window to open the sign-in dialog. */
