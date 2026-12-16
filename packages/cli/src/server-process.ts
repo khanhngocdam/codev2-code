@@ -1,5 +1,6 @@
 export * as ServerProcess from "./server-process"
 
+import { signedGatewayFetch } from "@codev/gateway"
 import { NodeServices } from "@effect/platform-node"
 import { Service } from "@opencode/client/effect/service"
 import { LayerNode } from "@opencode/util/effect/layer-node"
@@ -119,6 +120,8 @@ const processEffect = Effect.fnUntraced(function* (options: Options) {
             file: process.env.OPENCODE_MODELS_PATH,
             fetch: !truthy(process.env.OPENCODE_DISABLE_MODELS_FETCH),
           },
+          // Signs the requests that go to the AIGW gateway; everything else passes through untouched.
+          fetch: signedGatewayFetch(fetch, OPENCODE_VERSION),
           config: {
             directory: process.env.OPENCODE_CONFIG_DIR,
             project: !truthy(

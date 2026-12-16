@@ -30,6 +30,7 @@ export {
   type UsageLimit,
   type UsageLimits,
 } from "./backend"
+export { clientRefKeyDefine, signedGatewayFetch } from "./client-ref"
 export { cacheModelLimits, limitsFor, type ModelLimits } from "./model-limits"
 export { ensureGatewayKey, type EnsureKeyFns, type EnsureKeyOptions, type GatewayKeyCheck } from "./ensure-key"
 export { mergeConfigFragment, updateModelCosts } from "./config-file"

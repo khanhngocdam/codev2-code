@@ -39,6 +39,9 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
   on a refused key), sign-in nudge, stats push spawned at TUI/`run`/`mini` launch, OpenCode Zen/Go hidden from
   `auth login/list`, custom OpenAI-compatible provider in `/configure`, `codev2 codegraph enable|disable|status`,
   `codev2` in user-facing command hints. Unit-tested; not yet exercised against the live gateway.
+- Signed AIGW requests (v1 parity): the server adds the gateway's six `X-Client-*` / `X-Request-Source` headers to
+  requests bound for AIGW, as app `codev2-code`, when the build or environment carries `CODEV_CLIENT_REF_KEY`.
+  Unit-tested and checked end to end against a fake gateway; not yet verified by AIGW, which does not check them yet.
 - CLI updates (v1 parity): npm `codev2-code` dist-tag check, TUI notification and `/update`, `codev2 upgrade`;
   silent same-minor install only under `autoupdate: true`. Not yet verified with a real npm release on Windows.
 - Desktop SSO (v1 rows v1-034, v1-225): the built-in GUI plugin `packages/gui-plugins/src/codev-account` ports v1's
