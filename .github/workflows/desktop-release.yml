@@ -1,0 +1,195 @@
+# Fork-only workflow: builds the Codev2 desktop installers by hand, as Codev v1's desktop-release, desktop-dev and
+# desktop-mac do. Upstream's release.yml stays untouched and never runs here (it is limited to anomalyco/opencode).
+#
+# Requires the CODEV_CLIENT_REF_KEY repository secret ("<key version>:<secret>", the same value as in codev-code).
+#
+# The installers are Actions artifacts only. Codev2 has no desktop update feed yet (`publish: null` in
+# electron-builder.config.ts), so there is no latest*.yml and no v1-style stage-release step. Nothing is signed with a
+# certificate: macOS apps are signed ad-hoc, and Windows shows SmartScreen.
+#
+# The version comes from packages/desktop/package.json; run `bun bump` first for a new one.
+name: desktop-release
+run-name: desktop ${{ inputs.channel }} (${{ inputs.platform }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Desktop channel (beta and dev install beside prod)"
+        type: choice
+        required: true
+        default: prod
+        options:
+          - prod
+          - beta
+          - dev
+      platform:
+        description: "Build one system only, to save Actions minutes"
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - windows
+          - mac
+          - linux
+
+concurrency:
+  group: desktop-release-${{ github.ref }}-${{ inputs.channel }}-${{ inputs.platform }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      channel: ${{ steps.plan.outputs.channel }}
+      targets: ${{ steps.plan.outputs.targets }}
+    steps:
+      # A build without the key signs no AIGW request and only says so in its log, so a prod run stops here instead.
+      - name: Check the AIGW signing key
+        run: |
+          if [[ "$CODEV_CLIENT_REF_KEY" =~ ^[0-9]+:.+ ]]; then exit 0; fi
+          message="The CODEV_CLIENT_REF_KEY secret is missing or is not <key version>:<secret>"
+          if [ "$CHANNEL" = prod ]; then echo "::error::$message"; exit 1; fi
+          echo "::warning::$message"
+        env:
+          CODEV_CLIENT_REF_KEY: ${{ secrets.CODEV_CLIENT_REF_KEY }}
+          CHANNEL: ${{ inputs.channel }}
+
+      - &checkout
+        name: Check out
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # One target per architecture: an app bundles the CLI of exactly one, so there is no universal macOS build.
+      # The CLI names the stable channel "latest"; the desktop scripts read that as prod.
+      - id: plan
+        name: Plan
+        run: |
+          case "$PLATFORM" in
+            windows) targets='["windows-x64","windows-arm64"]' ;;
+            mac) targets='["darwin-arm64","darwin-x64"]' ;;
+            linux) targets='["linux-x64","linux-arm64"]' ;;
+            all) targets='["windows-x64","windows-arm64","darwin-arm64","darwin-x64","linux-x64","linux-arm64"]' ;;
+          esac
+          {
+            echo "version=$(jq -r .version packages/desktop/package.json)"
+            echo "channel=${CHANNEL/#prod/latest}"
+            echo "targets=$targets"
+          } | tee -a "$GITHUB_OUTPUT"
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          CHANNEL: ${{ inputs.channel }}
+
+  # The desktop bundles this CLI as its server, and the server is what signs AIGW requests: only this job gets the key.
+  # Every system's CLI cross-compiles on Linux, whose minutes cost about a tenth of macOS's.
+  build-cli:
+    needs: plan
+    strategy:
+      matrix: &matrix
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: &env
+      OPENCODE_VERSION: ${{ needs.plan.outputs.version }}
+      OPENCODE_CHANNEL: ${{ needs.plan.outputs.channel }}
+      # Vite runs out of memory on Node's default heap.
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - *checkout
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+      # x64 desktops bundle the baseline CLI, which also runs on CPUs without AVX2.
+      - name: Build
+        working-directory: packages/cli
+        run: bun run build
+        env:
+          CODEV_CLIENT_REF_KEY: ${{ secrets.CODEV_CLIENT_REF_KEY }}
+          OPENCODE_TARGET: ${{ matrix.target }}${{ endsWith(matrix.target, 'x64') && '-baseline' || '' }}
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cli-${{ matrix.target }}
+          path: packages/cli/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    needs: [plan, build-cli]
+    strategy:
+      fail-fast: false
+      matrix: *matrix
+    # macOS 26 for Xcode 26: the prod icon is an Icon Composer package, which older versions of actool cannot compile.
+    runs-on: >-
+      ${{
+        startsWith(matrix.target, 'windows') && 'windows-2025' ||
+        startsWith(matrix.target, 'darwin') && 'macos-26' ||
+        matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' ||
+        'ubuntu-24.04'
+      }}
+    timeout-minutes: 90
+    env: *env
+    steps:
+      - *checkout
+      - name: Download CLI
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: cli-${{ matrix.target }}
+          path: packages/cli/dist
+
+      # --cpu=*: the x64 macOS and arm64 Windows apps are packaged on the other architecture and need its node-pty.
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install-flags: --cpu=*
+
+      - name: Set up rpm
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
+
+      - name: Build
+        working-directory: packages/desktop
+        run: bun run build
+        env:
+          OPENCODE_TARGET: ${{ matrix.target }}
+
+      # Not `bun run pack`: that stops at an unsigned .app and an unpacked Windows app for upstream's signing jobs.
+      # An ad-hoc signature ("-") is the least Apple Silicon needs to run the app. It has no team, so the hardened runtime
+      # would refuse to load the app's own libraries; turn it back on together with a Developer ID certificate.
+      - name: Package
+        working-directory: packages/desktop
+        run: |
+          case "$OPENCODE_TARGET" in
+            windows-*) flags=(--win) ;;
+            darwin-*) flags=(--mac dmg -c.mac.identity=- -c.mac.hardenedRuntime=false) ;;
+            linux-*) flags=(--linux) ;;
+          esac
+          bunx electron-builder "${flags[@]}" "--${OPENCODE_TARGET##*-}" --publish never --config electron-builder.config.ts
+        env:
+          OPENCODE_TARGET: ${{ matrix.target }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: codev2-desktop-${{ matrix.target }}-${{ inputs.channel }}
+          path: |
+            packages/desktop/dist/*.exe
+            packages/desktop/dist/*.dmg
+            packages/desktop/dist/*.AppImage
+            packages/desktop/dist/*.deb
+            packages/desktop/dist/*.rpm
+          if-no-files-found: error
+          # Already compressed.
+          compression-level: 0
+          # A private repository has little free artifact storage, billed by size and time.
+          retention-days: 5
