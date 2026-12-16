@@ -222,6 +222,16 @@
   }
 }
 
+.settings-nav-version {
+  flex-shrink: 0;
+  margin-block-start: auto;
+  padding-inline: 6px;
+  color: var(--v2-text-text-faint);
+  font-size: 12px;
+  font-weight: 440;
+  line-height: var(--line-height-compact);
+}
+
 .settings-mobile-nav {
   display: none;
 }
@@ -1007,6 +1017,7 @@
   }
 
   .settings-nav > .settings-back,
+  .settings-nav-version,
   .settings-sidebar .settings-nav-groups[data-slot="tabs-v2-list"] {
     display: none;
   }

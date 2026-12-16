@@ -1,3 +1,4 @@
+import pkg from "../../package.json"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { Menu } from "@opencode/ui/menu"
@@ -159,6 +160,7 @@ export function SettingsNavigation(props: {
               </For>
             </Tabs.List>
           </Show>
+          <div class="settings-nav-version">{language.t("settings.about.version", { version: pkg.version })}</div>
         </div>
       </aside>
       <div class="settings-content">

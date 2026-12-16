@@ -2744,8 +2744,9 @@ for (const viewport of [
       await expect(toggle.getByRole("switch")).toBeChecked()
     }
 
-    // Wheel over the outer gutter must not move the entire settings screen.
-    await main.hover({ position: { x: 1, y: 200 } })
+    // Wheel over the outer gutter must not move the entire settings screen. The sidebar's resize handle covers the
+    // gutter at the start edge, so this uses the top one.
+    await main.hover({ position: { x: 200, y: 4 } })
     await page.mouse.wheel(0, 10000)
     await expect(main).toHaveJSProperty("scrollTop", 0)
 
@@ -2783,7 +2784,7 @@ for (const viewport of [
         await page.getByRole("menuitemradio", { name, exact: true }).click()
       }
 
-      if (name === "About") await expect(panel.getByText("Released under the MIT License")).toBeVisible()
+      if (name === "About") await expect(panel.getByText(/^Codev Desktop /)).toBeVisible()
 
       if (name !== "About")
         await expect(
