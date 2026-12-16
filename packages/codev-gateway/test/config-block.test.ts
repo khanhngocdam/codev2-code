@@ -90,6 +90,18 @@ describe("buildGatewayConfig", () => {
     }
   })
 
+  test("writes the price of each model that has one", () => {
+    const cost = { input: 0.15, output: 0.5, cache: { read: 0.03 } }
+    const models = buildGatewayConfig({
+      baseUrl: "https://gw.test",
+      model: "m",
+      models: ["m", "n"],
+      costs: { m: cost },
+    }).providers.aigw.models
+    expect(models.m.cost).toEqual(cost)
+    expect(models.n).not.toHaveProperty("cost")
+  })
+
   // Without the declaration a custom-provider model resolves to text-only and
   // the session replaces an attached image with an error note (hub PR #219).
   test("declares image input so attachments are not stripped", () => {

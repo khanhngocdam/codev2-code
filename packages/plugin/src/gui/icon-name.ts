@@ -59,6 +59,7 @@ export type IconName =
   | "folder"
   | "folder-add-left"
   | "fork"
+  | "gauge"
   | "github"
   | "glasses"
   | "globe"

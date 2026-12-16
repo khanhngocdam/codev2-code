@@ -1,3 +1,4 @@
+import type { ModelCost } from "./backend"
 import { COMPACT_RESERVED, declaredInput, limitsFor, outputTokens } from "./model-limits"
 import { GATEWAY_PROVIDER } from "./provider"
 
@@ -17,7 +18,14 @@ const MODEL_CAPABILITIES: {
 }
 
 /** Build an opencode.json fragment that registers the CoDev AI gateway. */
-export function buildGatewayConfig(input: { apiKey?: string; baseUrl: string; model: string; models?: string[] }) {
+export function buildGatewayConfig(input: {
+  apiKey?: string
+  baseUrl: string
+  model: string
+  models?: string[]
+  /** Prices per model id (see fetchModelCosts); a model without one shows no cost. */
+  costs?: Record<string, ModelCost>
+}) {
   const ids = [...new Set([input.model, ...(input.models ?? [])])]
   return {
     compaction: {
@@ -32,13 +40,13 @@ export function buildGatewayConfig(input: { apiKey?: string; baseUrl: string; mo
           baseURL: normalizeGatewayBaseUrl(input.baseUrl),
           ...(input.apiKey === undefined ? {} : { apiKey: input.apiKey }),
         },
-        models: Object.fromEntries(ids.map((id) => [id, modelEntry(id)])),
+        models: Object.fromEntries(ids.map((id) => [id, modelEntry(id, input.costs?.[id])])),
       },
     },
   }
 }
 
-function modelEntry(id: string) {
+function modelEntry(id: string, cost?: ModelCost) {
   const limits = limitsFor(id)
   return {
     name: id,
@@ -48,6 +56,7 @@ function modelEntry(id: string) {
       input: declaredInput(limits),
       output: outputTokens(limits),
     },
+    ...(cost ? { cost } : {}),
   }
 }
 

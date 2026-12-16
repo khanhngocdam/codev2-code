@@ -198,13 +198,16 @@ function RootSettings() {
 
   const addServer = () => void dialog.push(() => <DialogServer mode="add" onSave={selectServer} />)
 
-  const pluginTabs = (group?: "about") =>
+  const pluginTabs = (group?: "top" | "about") =>
     surface.plugins
       .pages()
       .filter((item) => item.value.group === group)
       .map((item) => ({ value: item.value.id, icon: item.value.icon ?? pageIcons.extensions, label: item.value.title }))
 
+  const topTabs = createMemo(() => pluginTabs("top"))
+
   const groups = createMemo<SettingsNavGroup[]>(() => [
+    ...(topTabs().length > 0 ? [{ items: topTabs() }] : []),
     {
       items: serverTabs.map((item) => ({
         ...item,

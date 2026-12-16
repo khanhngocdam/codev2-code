@@ -17,17 +17,23 @@ export {
   BackendError,
   fetchApiKey,
   fetchCodevConfig,
+  fetchModelCosts,
   fetchModels,
   fetchModelWindows,
+  fetchUsageLimits,
   isKeyRefusal,
   supabaseExchange,
   validateApiKey,
   type AnalysisBackendSession,
+  type ModelCost,
   type ModelWindow,
+  type UsageLimit,
+  type UsageLimits,
 } from "./backend"
 export { cacheModelLimits, limitsFor, type ModelLimits } from "./model-limits"
 export { ensureGatewayKey, type EnsureKeyFns, type EnsureKeyOptions, type GatewayKeyCheck } from "./ensure-key"
-export { mergeConfigFragment } from "./config-file"
+export { mergeConfigFragment, updateModelCosts } from "./config-file"
+export { refreshModelCosts } from "./model-costs"
 export { buildCustomProviderConfig, buildGatewayConfig, normalizeGatewayBaseUrl } from "./config-block"
 export {
   CUSTOM_FALLBACK_PROVIDER,

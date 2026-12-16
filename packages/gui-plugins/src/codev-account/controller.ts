@@ -6,8 +6,10 @@ import {
   ensureGatewayKey,
   fetchApiKey,
   fetchCodevConfig,
+  fetchModelCosts,
   fetchModels,
   fetchModelWindows,
+  fetchUsageLimits,
   GATEWAY_PROVIDER,
   isKeyRefusal,
   isLoginCancelled,
@@ -20,12 +22,14 @@ import {
   mergeConfigFragment,
   providerFromName,
   probeSession,
+  refreshModelCosts,
   saveApiKey,
   saveCodevConfig,
   silentSso,
+  type ModelCost,
 } from "@codev/gateway"
 import { IntegrationID } from "@opencode/schema/integration-id"
-import type { AccountState, KeyCheck, SignIn, SignInResult } from "./contract"
+import type { AccountState, KeyCheck, SignIn, SignInResult, Usage } from "./contract"
 
 const RETRIES = 3
 
@@ -51,8 +55,10 @@ const gateway = {
   clearSkillhubCookie,
   fetchApiKey,
   fetchCodevConfig,
+  fetchModelCosts,
   fetchModels,
   fetchModelWindows,
+  fetchUsageLimits,
   loadAccount,
   loadApiKey,
   loadAuth,
@@ -62,6 +68,7 @@ const gateway = {
   mergeConfigFragment,
   probeSession,
   providerFromName,
+  refreshModelCosts,
   saveApiKey,
   saveCodevConfig,
   silentSso,
@@ -88,8 +95,16 @@ type Flow = {
   /** The gateway URL of the last sign-in, for a key the user enters after it. */
   gatewayUrl?: string
   /** A working gateway key and its models, kept until the user picks the default model. */
-  pending?: { apiKey: string; baseUrl: string; manual: boolean; models: readonly string[] }
+  pending?: {
+    apiKey: string
+    baseUrl: string
+    manual: boolean
+    models: readonly string[]
+    costs: Record<string, ModelCost>
+  }
   checked: boolean
+  /** Ends with the last work that may refresh the SSO tokens; see `exclusive`. */
+  session: Promise<unknown>
 }
 
 /**
@@ -100,11 +115,27 @@ type Flow = {
 export function createAccountController(deps: ControllerDeps) {
   const fetchOpts = { fetchImpl: deps.fetchImpl }
   const listeners = new Set<() => void>()
-  const flow: Flow = { state: { account: null, expired: false, signIn: idle }, generation: 0, checked: false }
+
+  const flow: Flow = {
+    state: { account: null, expired: false, signIn: idle },
+    generation: 0,
+    checked: false,
+    session: Promise.resolve(),
+  }
 
   const set = (next: Partial<AccountState>) => {
     flow.state = { ...flow.state, ...next }
     listeners.forEach((listener) => listener())
+  }
+
+  // Runs work that may refresh the SSO tokens one at a time. A refresh may replace the refresh token, so a second one
+  // sent with the old token would end the session. Usage asks every few minutes, so it meets the launch checks.
+  const exclusive = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = flow.session.then(run)
+
+    flow.session = next.catch(() => undefined)
+
+    return next
   }
 
   // The disk answer, hardened against a refresh token the IdP has since rejected. Only a definite rejection hides
@@ -141,9 +172,16 @@ export function createAccountController(deps: ControllerDeps) {
     const models = await withRetries(() => gateway.fetchModels(apiKey, baseUrl, fetchOpts))
 
     if (models.length === 0) return { status: "no-models" }
-    // Gateway-reported context windows override the static table in the provider block. Never blocks sign-in.
-    gateway.cacheModelLimits(await gateway.fetchModelWindows(apiKey, baseUrl, fetchOpts))
-    flow.pending = { apiKey, baseUrl, manual, models }
+
+    // Gateway-reported context windows override the static table in the provider block, and the prices give sessions
+    // their cost. Neither blocks sign-in.
+    const [windows, costs] = await Promise.all([
+      gateway.fetchModelWindows(apiKey, baseUrl, fetchOpts),
+      gateway.fetchModelCosts(apiKey, baseUrl, fetchOpts),
+    ])
+
+    gateway.cacheModelLimits(windows)
+    flow.pending = { apiKey, baseUrl, manual, models, costs }
 
     return { status: "models", models }
   }
@@ -155,7 +193,12 @@ export function createAccountController(deps: ControllerDeps) {
     // The block is keyless; the server's config watcher loads it. The key goes to the server as a credential.
     gateway.mergeConfigFragment(
       deps.configDir,
-      gateway.buildGatewayConfig({ baseUrl: pending.baseUrl, model, models: [...pending.models] }),
+      gateway.buildGatewayConfig({
+        baseUrl: pending.baseUrl,
+        model,
+        models: [...pending.models],
+        costs: pending.costs,
+      }),
     )
     // The shared auth file keeps the key for the stats push and CodevHub. Only a key entered by hand records its URL.
     gateway.saveApiKey({ apiKey: pending.apiKey, baseUrl: pending.manual ? pending.baseUrl : undefined, model })
@@ -166,7 +209,7 @@ export function createAccountController(deps: ControllerDeps) {
 
   const run = async (generation: number, abort: AbortController): Promise<SignInResult> => {
     const auth =
-      (await gateway.silentSso(fetchOpts)) ??
+      (await exclusive(() => gateway.silentSso(fetchOpts))) ??
       (await gateway.login({
         onLog: () => undefined,
         onReady: (openBrowser, url, submit) => {
@@ -257,7 +300,7 @@ export function createAccountController(deps: ControllerDeps) {
       return () => void listeners.delete(listener)
     },
     /** Reads the signed-in account; main calls it at startup and again on every check. */
-    refreshAccount,
+    refreshAccount: () => exclusive(refreshAccount),
     signIn,
     complete,
     submitCode(pasted: string) {
@@ -321,9 +364,14 @@ export function createAccountController(deps: ControllerDeps) {
     async check(): Promise<KeyCheck> {
       if (flow.checked) return { status: "ok" }
       flow.checked = true
-      const result = await ensureGatewayKey({ fetchImpl: deps.fetchImpl, timeoutMs: KEY_CHECK_TIMEOUT_MS })
 
-      await refreshAccount()
+      const result = await exclusive(async () => {
+        const checked = await ensureGatewayKey({ fetchImpl: deps.fetchImpl, timeoutMs: KEY_CHECK_TIMEOUT_MS })
+
+        await refreshAccount()
+
+        return checked
+      })
 
       if (result.status === "refreshed")
         return { status: "refreshed", providerID: gatewayProvider, apiKey: result.apiKey }
@@ -334,6 +382,17 @@ export function createAccountController(deps: ControllerDeps) {
       set({ expired: true })
 
       return { status: "ok" }
+    },
+    /** Writes the gateway's current prices into the provider block; main calls it at startup. */
+    refreshCosts: () => gateway.refreshModelCosts(deps.configDir, fetchOpts),
+    async usage(): Promise<Usage | null> {
+      const auth = await exclusive(() => gateway.silentSso(fetchOpts))
+
+      // Signed out, or the IdP could not be reached; the window keeps the numbers it has.
+      if (!auth) throw new Error("No SSO session")
+      const limits = await gateway.fetchUsageLimits(auth.access_token, fetchOpts)
+
+      return limits && { email: auth.user.email, ...limits }
     },
   }
 }

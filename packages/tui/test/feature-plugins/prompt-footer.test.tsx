@@ -206,7 +206,7 @@ test("prompt footer shows the session's goal without its objective and opens it 
   } as unknown as Context
   const app = await testRender(
     () => <PromptFooter context={context} sessionID="session" mode="normal" showDetails={true} />,
-    { width: 80, height: 2 },
+    { width: 80, height: 3 },
   )
 
   try {

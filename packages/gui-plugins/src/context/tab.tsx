@@ -14,6 +14,7 @@ import { Markdown } from "@opencode/session-ui/markdown"
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
 import { createKeyed, usePlugin, type MountedSession } from "@opencode/plugin/gui"
+import { formatSessionCost } from "@codev/gateway/usage"
 import { catalogModel, syncCatalog } from "./catalog"
 import { fetchSessionExport, sessionExportFilename } from "./export"
 import { createSessionContextFormatter } from "./format"
@@ -107,14 +108,6 @@ export default function SessionContextTab(props: { session: MountedSession }) {
     { equals: same },
   )
 
-  const usd = createMemo(
-    () =>
-      new Intl.NumberFormat(i18n.locale(), {
-        style: "currency",
-        currency: "USD",
-      }),
-  )
-
   // Same step as the TUI and the header button: after the last completed compaction and before an undo boundary.
   const context = createMemo(() => {
     const message = lastAssistantWithUsage(messages(), info()?.revert?.messageID)
@@ -153,7 +146,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
       if (ref?.providerID === "opencode-go") return
     }
 
-    return usd().format(spent)
+    return formatSessionCost(i18n.locale(), spent)
   })
 
   const counts = createMemo(() => {

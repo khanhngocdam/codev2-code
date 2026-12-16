@@ -156,8 +156,8 @@ describe("parseOfficeArgs", () => {
   })
 
   test("--target-user, both spellings", () => {
-    expect(parseOfficeArgs(["--target-user", "minhnh49"]).targetUser).toBe("minhnh49")
-    expect(parseOfficeArgs(["--target-user=VTS\\minhnh49"]).targetUser).toBe("VTS\\minhnh49")
+    expect(parseOfficeArgs(["--target-user", "khanhdn"]).targetUser).toBe("khanhdn")
+    expect(parseOfficeArgs(["--target-user=VTS\\khanhdn"]).targetUser).toBe("VTS\\khanhdn")
   })
 
   test("rejects --target-user without a value", () => {
@@ -224,7 +224,7 @@ describe("script argument forwarding", () => {
     expect(uninstallerArgs(parseOfficeArgs(["--uninstall"]), "windows")).toEqual([])
   })
 
-  // A domain account (VTS\minhnh49) has no space, but a renamed local account
+  // A domain account (VTS\khanhdn) has no space, but a renamed local account
   // can — the printed command has to stay copy-pasteable either way.
   test("the printed Windows command quotes a value containing a space", () => {
     expect(
@@ -239,9 +239,9 @@ describe("script argument forwarding", () => {
     expect(
       officeManualWindowsCommand(
         "codev-office-windows-setup.ps1",
-        installerArgs(parseOfficeArgs(["--target-user", "VTS\\minhnh49"]), "windows"),
+        installerArgs(parseOfficeArgs(["--target-user", "VTS\\khanhdn"]), "windows"),
       ),
-    ).toBe("powershell -ExecutionPolicy Bypass -File .\\codev-office-windows-setup.ps1 -TargetUser VTS\\minhnh49")
+    ).toBe("powershell -ExecutionPolicy Bypass -File .\\codev-office-windows-setup.ps1 -TargetUser VTS\\khanhdn")
   })
 })
 

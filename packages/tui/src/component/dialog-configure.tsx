@@ -3,6 +3,7 @@ import {
   buildGatewayConfig,
   fetchApiKey,
   fetchCodevConfig,
+  fetchModelCosts,
   fetchModels,
   fetchModelWindows,
   cacheModelLimits,
@@ -30,6 +31,7 @@ import { DialogSelect } from "../ui/dialog-select"
 import { Link } from "../ui/link"
 import { useToast } from "../ui/toast"
 import { errorMessage } from "../util/error"
+import { readUsage } from "../util/codev-usage"
 import { RETRIES, withRetries } from "../util/configure-gate"
 import { credentialConnections, DialogIntegration } from "./dialog-integration"
 import { DialogModel } from "./dialog-model"
@@ -209,13 +211,20 @@ async function configureGateway(ctx: FlowContext, creds: { apiKey: string; baseU
   // would be unusable.
   mergeConfigFragment(
     process.env.OPENCODE_CONFIG_DIR ?? Global.Path.config,
-    buildGatewayConfig({ baseUrl: creds.baseUrl, model: models[0], models }),
+    buildGatewayConfig({
+      baseUrl: creds.baseUrl,
+      model: models[0],
+      models,
+      costs: await fetchModelCosts(creds.apiKey, creds.baseUrl),
+    }),
   )
   await replaceCredential(ctx, { integrationID: GATEWAY_PROVIDER.id, label: "CoDev gateway", key: creds.apiKey })
   // The hub-shared auth file keeps the key for the stats daemon and the hub; the config block stays keyless.
   saveApiKey({ apiKey: creds.apiKey, model: models[0] })
   // A fresh sign-in un-stalls the background stats push; send any backlog now. Detached, gated inside.
   spawnStatsDaemon()
+  // The line under the prompt shows this user's limits from here on.
+  void readUsage().catch(() => undefined)
 
   ctx.toast.show({ variant: "success", message: "Codev Code 2.0 configured. Choose a model." })
   ctx.dialog.replace(() => <DialogModel providerID={GATEWAY_PROVIDER.id} />)

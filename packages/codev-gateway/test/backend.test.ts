@@ -1,5 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test"
-import { BackendError, fetchApiKey, fetchModels, fetchModelWindows, isKeyRefusal, validateApiKey } from "../src/backend"
+import {
+  BackendError,
+  fetchApiKey,
+  fetchModels,
+  fetchModelCosts,
+  fetchModelWindows,
+  fetchUsageLimits,
+  isKeyRefusal,
+  validateApiKey,
+} from "../src/backend"
 
 // A real loopback server (not a mock) that records the path + auth header of the
 // last request, so tests assert the exact endpoint fetchModels/validateApiKey
@@ -48,6 +57,43 @@ describe("fetchApiKey", () => {
     expect(err.code).toBeUndefined()
     expect(isKeyRefusal(err)).toBe(false)
     expect(isKeyRefusal(new Error("x"))).toBe(false)
+  })
+})
+
+describe("fetchUsageLimits", () => {
+  const respond = (res: Response) => ({ fetchImpl: (async () => res) as unknown as typeof fetch })
+  const weekly = { spent: 3.6, limit: 30, resetsAt: "2026-12-21T00:00:00.000Z", duration: "1mo" }
+
+  test("returns both limits with their durations, and an unset one as null", async () => {
+    expect(await fetchUsageLimits("t", respond(Response.json({ fiveHour: null, weekly })))).toEqual({
+      fiveHour: null,
+      weekly,
+    })
+  })
+
+  test("takes the limits of a backend before 0.1.8, which names no duration, as 5 hours and a week", async () => {
+    const old = { spent: 1, limit: 5, resetsAt: null }
+    expect(await fetchUsageLimits("t", respond(Response.json({ fiveHour: old, weekly: old })))).toEqual({
+      fiveHour: { ...old, duration: "5h" },
+      weekly: { ...old, duration: "1w" },
+    })
+  })
+
+  // Both mean this backend has no limits to report, so the app hides the feature instead of showing an error.
+  test.each([
+    ["an older backend without the route", Response.json({ error: "Not found" }, { status: 404 })],
+    ["a backend without AIGW", Response.json({ error: "off", code: "usage_unconfigured" }, { status: 503 })],
+  ])("returns null for %s", async (_name, res) => {
+    expect(await fetchUsageLimits("t", respond(res))).toBeNull()
+  })
+
+  test("throws on any other failure, and on a limit it cannot read", async () => {
+    await expect(
+      fetchUsageLimits("t", respond(Response.json({ error: "upstream" }, { status: 503 }))),
+    ).rejects.toBeInstanceOf(BackendError)
+    await expect(fetchUsageLimits("t", respond(Response.json({ weekly: { limit: "30" } })))).rejects.toThrow(
+      "unreadable limit",
+    )
   })
 })
 
@@ -117,6 +163,56 @@ describe("fetchModelWindows", () => {
     handler = () => new Response("nope", { status: 404 })
     expect(await fetchModelWindows("k", base)).toEqual({})
     expect(await fetchModelWindows("k", "http://127.0.0.1:9")).toEqual({})
+  })
+})
+
+describe("fetchModelCosts", () => {
+  // The answer of the live gateway (LiteLLM 1.92.0): per-token prices, and one entry per deployment of a model.
+  test("reads prices from /v1/model/info per million tokens, the highest one for a model with several", async () => {
+    const entry = (model_name: string, input: number, output: number, read: number | null) => ({
+      model_name,
+      model_info: {
+        input_cost_per_token: input,
+        output_cost_per_token: output,
+        cache_read_input_token_cost: read,
+        cache_creation_input_token_cost: null,
+      },
+    })
+    handler = () =>
+      Response.json({
+        data: [
+          entry("MiniMax/MiniMax-M3", 1.5e-7, 5e-7, 3e-8),
+          entry("MiniMax/MiniMax-M3", 3e-7, 0.0000012, 6e-8),
+          entry("MiniMax/MiniMax-M3", 1.5e-7, 5e-7, 3e-8),
+          entry("zai-org/GLM-5.3-Flash", 1.5e-7, 5e-7, 3e-8),
+          entry("no-cache", 1e-6, 2e-6, null),
+        ],
+      })
+    seen.length = 0
+    expect(await fetchModelCosts("sk-test", base)).toEqual({
+      "MiniMax/MiniMax-M3": { input: 0.3, output: 1.2, cache: { read: 0.06 } },
+      "zai-org/GLM-5.3-Flash": { input: 0.15, output: 0.5, cache: { read: 0.03 } },
+      "no-cache": { input: 1, output: 2 },
+    })
+    expect(seen.at(-1)).toEqual({ path: "/v1/model/info", auth: "Bearer sk-test" })
+  })
+
+  test("skips a model without prices", async () => {
+    handler = () =>
+      Response.json({
+        data: [
+          { model_name: "a", model_info: { input_cost_per_token: null, output_cost_per_token: null } },
+          { model_name: "b" },
+          { model_info: { input_cost_per_token: 1, output_cost_per_token: 1 } },
+        ],
+      })
+    expect(await fetchModelCosts("k", base)).toEqual({})
+  })
+
+  test("returns {} instead of throwing on errors", async () => {
+    handler = () => new Response("nope", { status: 404 })
+    expect(await fetchModelCosts("k", base)).toEqual({})
+    expect(await fetchModelCosts("k", "http://127.0.0.1:9")).toEqual({})
   })
 })
 
