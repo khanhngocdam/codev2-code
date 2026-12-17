@@ -160,11 +160,11 @@
   FindClose $R9
 !macroend
 
+; Codev2: the installer for both architectures has no staged updates. It is for a first install only: an installed app
+; updates from the installer of its own architecture.
 !ifndef BUILD_UNINSTALLER
-!ifdef APP_64 | APP_ARM64
-  !ifdef APP_64 & APP_ARM64
-    !error "Staged updates expect one architecture per installer"
-  !endif
+!ifdef APP_64 & APP_ARM64
+!else ifdef APP_64 | APP_ARM64
   !ifdef APP_ARM64
     !define STAGED_PACKAGE "${APP_ARM64}"
     !define STAGED_PACKAGE_HASH "${APP_ARM64_HASH}"
