@@ -36,7 +36,7 @@ if (app) {
   // The installer uses the channel's icons; the rest of the app is already built and signed.
   await $`bun ./script/copy-icons.ts ${resolveChannel()}`
   await $`bunx electron-builder ${flags} --prepackaged ${app}`
-  await cp(`dist/codev2-desktop-win-${cli.cpu}.exe`, path.join(out, `codev2-desktop-win-${cli.cpu}.exe`))
+  await cp(`dist/codev-code-desktop-win-${cli.cpu}.exe`, path.join(out, `codev-code-desktop-win-${cli.cpu}.exe`))
 }
 
 if (!app && os === "linux") {

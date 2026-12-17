@@ -9,7 +9,7 @@ import path from "node:path"
  */
 export async function stageRelease(dist: string, version: string) {
   const files = await readdir(dist)
-  const installers = files.filter((name) => name.startsWith("codev2-desktop-"))
+  const installers = files.filter((name) => name.startsWith("codev-code-desktop-"))
 
   if (installers.length === 0) throw new Error(`No installers in ${dist}`)
   const release = path.join(dist, "release")

@@ -4,11 +4,10 @@ import { NativeArch } from "../../script/native-arch"
 import { getConfig } from "./electron-builder.config"
 import { CLI_BINARIES, resolveChannel } from "./script/utils"
 
-// The one address an installed app checks for updates, baked into its app-update.yml: a folder of its own in the bucket
-// of Codev v1's feed, which stays at the root, so neither app ever offers the other's installers. The manifests sit
-// here and name installers under <version>/, which script/release.ts arranges. Base64 like every other netmind host in
-// shipped source.
-const FEED_URL = `${atob("aHR0cHM6Ly9uZXRtaW5kLnZpZXR0ZWwudm4=")}/codev-storage/codev/codev2`
+// The one address an installed app checks for updates, baked into its app-update.yml: Codev v1's feed, so that installed
+// v1 apps update to this one, which has v1's app ID. The manifests sit here and name installers under <version>/, which
+// script/release.ts arranges. Base64 like every other netmind host in shipped source.
+const FEED_URL = `${atob("aHR0cHM6Ly9uZXRtaW5kLnZpZXR0ZWwudm4=")}/codev-storage/codev`
 
 // Fork-only: packages x64 and ARM64 of one system in a single electron-builder run, as Codev v1 does, which is what
 // makes the universal macOS app and the Windows installer for both architectures possible. electron-builder.config.ts

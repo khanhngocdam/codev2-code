@@ -33,15 +33,17 @@ function resolveChannel() {
   return "dev"
 }
 
+// Prod takes v1's identity so that it installs and updates over v1 (Codev2: it is v1's next version). Dev and beta
+// keep their own, so they still install beside it.
 const APP_IDS = {
   dev: "ai.codev2.desktop.dev",
   beta: "ai.codev2.desktop.beta",
-  prod: "ai.codev2.desktop",
+  prod: "ai.codev.desktop",
 } as const
 
 // libappimage (used by AppImageLauncher) resolves the .desktop entry inside an
 // AppImage by globbing `*.desktop` at the squashfs root. If the main
-// executable itself ends in `.desktop` (prod appId `ai.codev2.desktop`), the
+// executable itself ends in `.desktop` (prod appId `ai.codev.desktop`), the
 // ELF binary matches the glob and is parsed as a desktop entry, so
 // integration fails with `Malformed desktop entry: Unexpected char '\x7f' at 0`
 // (0x7F is the first byte of the ELF magic).
@@ -57,14 +59,14 @@ const getBase = (appId: string): Configuration => {
   const desktopName = `${appId}.desktop`
 
   return {
-    artifactName: "codev2-desktop-${os}-${arch}.${ext}",
+    artifactName: "codev-code-desktop-${os}-${arch}.${ext}",
     directories: {
       output: "dist",
       buildResources: "resources",
     },
     // Linux launchers are .desktop files, so this is the desktop file name,
-    // not just the app id. For prod, app id "ai.codev2.desktop" becomes
-    // "ai.codev2.desktop.desktop".
+    // not just the app id. For prod, app id "ai.codev.desktop" becomes
+    // "ai.codev.desktop.desktop".
     // https://developer.gnome.org/documentation/guidelines/maintainer/integrating.html
     // https://www.electron.build/docs/linux/
     // Release builds take their version from OPENCODE_VERSION instead of rewriting package.json.
@@ -186,7 +188,7 @@ const getBase = (appId: string): Configuration => {
       category: "Development",
       executableName: linuxExecutableName(appId),
       // Derive the installed `.desktop` filename from `desktopName`
-      // (`ai.codev2.desktop.desktop` for prod) instead of `executableName`,
+      // (`ai.codev.desktop.desktop` for prod) instead of `executableName`,
       // so window association is unaffected by the executable rename above.
       syncDesktopName: true,
       desktop: {
@@ -240,8 +242,10 @@ export function getConfig() {
       return {
         ...base,
         appId,
-        productName: "Codev Code 2.0",
-        protocols: { name: "Codev Code 2.0", schemes: ["codev2"] },
+        productName: "CoDev",
+        protocols: { name: "CoDev", schemes: ["codev2"] },
+        // v1's package name: the Debian package and the updater cache are named after it.
+        extraMetadata: { ...base.extraMetadata, name: "codev" },
         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
         // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
         mac: { ...base.mac, icon: "resources/icons/icon.icon" },
@@ -249,7 +253,7 @@ export function getConfig() {
         dmg: { icon: "resources/icons/icon.icns" },
         publish: null,
         deb: { fpm: [metainfoFpm(appId)] },
-        rpm: { packageName: "codev2", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId)] },
+        rpm: { packageName: "codev", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId)] },
       }
     }
   }

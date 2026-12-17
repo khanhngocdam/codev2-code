@@ -1,12 +1,12 @@
 # Fork-only workflow: builds the Codev2 desktop installers by hand, the same files as Codev v1's desktop-release.
 # One artifact per system, laid out as v1's stage-release does: latest*.yml beside <version>/, which holds
-#   codev2-desktop-mac-<channel>    one universal dmg and zip, for Apple and Intel chips
-#   codev2-desktop-win-<channel>    one exe for both architectures, and one for each
-#   codev2-desktop-linux-<channel>  an AppImage, deb and rpm for each architecture
+#   codev-desktop-mac-<channel>    one universal dmg and zip, for Apple and Intel chips
+#   codev-desktop-win-<channel>    one exe for both architectures, and one for each
+#   codev-desktop-linux-<channel>  an AppImage, deb and rpm for each architecture
 #
-# To release a prod build, upload what the three artifacts hold to the codev2/ folder of the MinIO bucket "codev":
-# <version>/ first, latest*.yml last. Never to the root of the bucket: that is v1's feed, and v1 would offer its users
-# Codev2's installers.
+# A prod build is the next version of Codev v1: it has v1's app ID and installs over it. To release it, upload what the
+# three artifacts hold to the root of the MinIO bucket "codev", as for v1: <version>/ first, latest*.yml last. Every
+# installed v1 and Codev2 app then offers the update.
 #
 # Requires the CODEV_CLIENT_REF_KEY repository secret ("<key version>:<secret>", the same value as in codev-code).
 #
@@ -193,7 +193,7 @@ jobs:
       - name: Upload installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: codev2-desktop-${{ matrix.system }}-${{ inputs.channel }}
+          name: codev-desktop-${{ matrix.system }}-${{ inputs.channel }}
           path: packages/desktop/dist/release
           if-no-files-found: error
           # Already compressed.
