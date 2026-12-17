@@ -1,13 +1,19 @@
-# Fork-only workflow: builds the Codev2 desktop installers by hand, as Codev v1's desktop-release, desktop-dev and
-# desktop-mac do. Upstream's release.yml stays untouched and never runs here (it is limited to anomalyco/opencode).
+# Fork-only workflow: builds the Codev2 desktop installers by hand, the same files as Codev v1's desktop-release.
+# One artifact per system, laid out as v1's stage-release does: latest*.yml beside <version>/, which holds
+#   codev2-desktop-mac-<channel>    one universal dmg and zip, for Apple and Intel chips
+#   codev2-desktop-win-<channel>    one exe for both architectures, and one for each
+#   codev2-desktop-linux-<channel>  an AppImage, deb and rpm for each architecture
+#
+# To release a prod build, upload what the three artifacts hold to the codev2/ folder of the MinIO bucket "codev":
+# <version>/ first, latest*.yml last. Never to the root of the bucket: that is v1's feed, and v1 would offer its users
+# Codev2's installers.
 #
 # Requires the CODEV_CLIENT_REF_KEY repository secret ("<key version>:<secret>", the same value as in codev-code).
 #
-# The installers are Actions artifacts only. Codev2 has no desktop update feed yet (`publish: null` in
-# electron-builder.config.ts), so there is no latest*.yml and no v1-style stage-release step. Nothing is signed with a
-# certificate: macOS apps are signed ad-hoc, and Windows shows SmartScreen.
+# Nothing is signed with a certificate: macOS apps are signed ad-hoc, and Windows shows SmartScreen.
 #
-# The version comes from packages/desktop/package.json; run `bun bump` first for a new one.
+# The version comes from packages/desktop/package.json; run `bun bump` first for a new one. Installed apps only update to
+# a higher version.
 name: desktop-release
 run-name: desktop ${{ inputs.channel }} (${{ inputs.platform }})
 
@@ -15,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "Desktop channel (beta and dev install beside prod)"
+        description: "Desktop channel (beta and dev install beside prod and never update themselves)"
         type: choice
         required: true
         default: prod
@@ -52,6 +58,7 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
       channel: ${{ steps.plan.outputs.channel }}
+      systems: ${{ steps.plan.outputs.systems }}
       targets: ${{ steps.plan.outputs.targets }}
     steps:
       # A build without the key signs no AIGW request and only says so in its log, so a prod run stops here instead.
@@ -71,20 +78,23 @@ jobs:
         with:
           persist-credentials: false
 
-      # One target per architecture: an app bundles the CLI of exactly one, so there is no universal macOS build.
       # The CLI names the stable channel "latest"; the desktop scripts read that as prod.
       - id: plan
         name: Plan
         run: |
           case "$PLATFORM" in
-            windows) targets='["windows-x64","windows-arm64"]' ;;
-            mac) targets='["darwin-arm64","darwin-x64"]' ;;
-            linux) targets='["linux-x64","linux-arm64"]' ;;
-            all) targets='["windows-x64","windows-arm64","darwin-arm64","darwin-x64","linux-x64","linux-arm64"]' ;;
+            windows) systems='["win"]' targets='["windows-x64","windows-arm64"]' ;;
+            mac) systems='["mac"]' targets='["darwin-arm64","darwin-x64"]' ;;
+            linux) systems='["linux"]' targets='["linux-x64","linux-arm64"]' ;;
+            all)
+              systems='["win","mac","linux"]'
+              targets='["windows-x64","windows-arm64","darwin-arm64","darwin-x64","linux-x64","linux-arm64"]'
+              ;;
           esac
           {
             echo "version=$(jq -r .version packages/desktop/package.json)"
             echo "channel=${CHANNEL/#prod/latest}"
+            echo "systems=$systems"
             echo "targets=$targets"
           } | tee -a "$GITHUB_OUTPUT"
         env:
@@ -96,7 +106,7 @@ jobs:
   build-cli:
     needs: plan
     strategy:
-      matrix: &matrix
+      matrix:
         target: ${{ fromJSON(needs.plan.outputs.targets) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -128,68 +138,72 @@ jobs:
     needs: [plan, build-cli]
     strategy:
       fail-fast: false
-      matrix: *matrix
+      matrix:
+        system: ${{ fromJSON(needs.plan.outputs.systems) }}
     # macOS 26 for Xcode 26: the prod icon is an Icon Composer package, which older versions of actool cannot compile.
-    runs-on: >-
-      ${{
-        startsWith(matrix.target, 'windows') && 'windows-2025' ||
-        startsWith(matrix.target, 'darwin') && 'macos-26' ||
-        matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' ||
-        'ubuntu-24.04'
-      }}
-    timeout-minutes: 90
+    runs-on: ${{ matrix.system == 'win' && 'windows-2025' || matrix.system == 'mac' && 'macos-26' || 'ubuntu-24.04' }}
+    timeout-minutes: 120
     env: *env
     steps:
       - *checkout
-      - name: Download CLI
+      - name: Download CLIs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: cli-${{ matrix.target }}
+          pattern: cli-${{ matrix.system == 'win' && 'windows' || matrix.system == 'mac' && 'darwin' || 'linux' }}-*
           path: packages/cli/dist
+          merge-multiple: true
 
-      # --cpu=*: the x64 macOS and arm64 Windows apps are packaged on the other architecture and need its node-pty.
+      # --cpu=*: an app for the other architecture needs that architecture's node-pty.
       - name: Set up Bun
         uses: ./.github/actions/setup-bun
         with:
           install-flags: --cpu=*
 
       - name: Set up rpm
-        if: runner.os == 'Linux'
+        if: matrix.system == 'linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
 
-      - name: Build
+      - name: Build and package
         working-directory: packages/desktop
-        run: bun run build
-        env:
-          OPENCODE_TARGET: ${{ matrix.target }}
+        run: bun run script/release.ts
 
-      # Not `bun run pack`: that stops at an unsigned .app and an unpacked Windows app for upstream's signing jobs.
-      # An ad-hoc signature ("-") is the least Apple Silicon needs to run the app. It has no team, so the hardened runtime
-      # would refuse to load the app's own libraries; turn it back on together with a Developer ID certificate.
-      - name: Package
-        working-directory: packages/desktop
+      # No test covers the merge of the two macOS apps, so start the CLI inside the merged one as each chip would.
+      - name: Check the universal app
+        if: matrix.system == 'mac'
+        working-directory: packages/desktop/dist/mac-universal
         run: |
-          case "$OPENCODE_TARGET" in
-            windows-*) flags=(--win) ;;
-            darwin-*) flags=(--mac dmg -c.mac.identity=- -c.mac.hardenedRuntime=false) ;;
-            linux-*) flags=(--linux) ;;
-          esac
-          bunx electron-builder "${flags[@]}" "--${OPENCODE_TARGET##*-}" --publish never --config electron-builder.config.ts
-        env:
-          OPENCODE_TARGET: ${{ matrix.target }}
+          cli=$(echo ./*.app/Contents/Resources/opencode-cli)
+          lipo "$cli" -verify_arch arm64 x86_64
+          arch -arm64 "$cli" --version | grep -F "v$OPENCODE_VERSION"
+          if ! arch -x86_64 /usr/bin/true; then
+            echo "::warning::No Rosetta on this runner: the Intel half of the app was not started"
+            exit 0
+          fi
+          arch -x86_64 "$cli" --version | grep -F "v$OPENCODE_VERSION"
 
       - name: Upload installers
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: codev2-desktop-${{ matrix.target }}-${{ inputs.channel }}
-          path: |
-            packages/desktop/dist/*.exe
-            packages/desktop/dist/*.dmg
-            packages/desktop/dist/*.AppImage
-            packages/desktop/dist/*.deb
-            packages/desktop/dist/*.rpm
+          name: codev2-desktop-${{ matrix.system }}-${{ inputs.channel }}
+          path: packages/desktop/dist/release
           if-no-files-found: error
           # Already compressed.
           compression-level: 0
           # A private repository has little free artifact storage, billed by size and time.
           retention-days: 5
+
+  # Leaves only the installers on the run's page. After a failure the CLIs stay, so "Re-run failed jobs" can use them.
+  clean-up:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the CLI artifacts
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | startswith("cli-")) | .id' |
+            xargs -I{} gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/{}"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -10,8 +10,8 @@ const setup: Plugin.MainSetup = async (ctx) => {
   const builtin = builtinMainContext(ctx)
   const build = ctx.app
   const lifecycle = builtin.lifecycle
-  // Codev2 preview has no verified release feed; retain the existing disabled updater state.
-  const enabled = false
+  // Codev2: only prod has an update feed (packages/desktop/electron-builder.release.config.ts).
+  const enabled = build.packaged && build.channel === "prod"
   // Holds no resources, so it needs no cleanup.
   const context = logContext(ctx.log.write)
   const runPromise = Effect.runPromiseWith(context)
