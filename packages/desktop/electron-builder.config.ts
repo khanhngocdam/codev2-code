@@ -77,6 +77,8 @@ const getBase = (appId: string): Configuration => {
       "out/**/*",
       "resources/**/*",
       "!resources/opencode-cli*",
+      // Codev: ripgrep ships beside the CLI.
+      "!resources/rg{,.exe}",
       // Keep only the target platform's node-pty prebuild when cross-packaging with --cpu=*.
       ...CLI_BINARIES.filter((item) => item.os !== target.os || item.cpu !== target.cpu).map(
         (item) => `!**/node_modules/@lydell/node-pty-${item.os}-${item.cpu}{,/**/*}`,
@@ -100,7 +102,7 @@ const getBase = (appId: string): Configuration => {
       {
         from: "resources/",
         to: "",
-        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version"],
+        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version", "rg", "rg.exe"],
       },
     ],
     afterPack: async (context) => {
@@ -117,6 +119,8 @@ const getBase = (appId: string): Configuration => {
 
       if (!file.isFile() || file.size === 0) throw new Error(`Bundled CLI must be a non-empty file: ${cli}`)
       await NativeArch.verify(cli, arch)
+      // Codev: the server's file search and the agent's grep and glob tools need it where networks block its download.
+      await NativeArch.verify(path.join(resources, context.electronPlatformName === "win32" ? "rg.exe" : "rg"), arch)
       const version = path.join(path.dirname(cli), "opencode-cli.version")
 
       if ((await stat(version)).size === 0) throw new Error(`Bundled CLI version must be a non-empty file: ${version}`)

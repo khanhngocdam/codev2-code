@@ -12,10 +12,11 @@ import { Global } from "@opencode/util/global"
 import { which } from "../util/which.js"
 
 export namespace RipgrepBinary {
-  const VERSION = "15.1.0"
+  // Codev: exported so the CLI build can bundle the same pinned release (packages/cli/script/codev-ripgrep.ts).
+  export const VERSION = "15.1.0"
   // SHA-256 of each release asset, from the `<asset>.sha256` files published with ripgrep 15.1.0. Release assets
   // can be replaced after publication, so a download is only written and run when it matches the pinned hash.
-  const PLATFORM = {
+  export const PLATFORM = {
     "arm64-darwin": {
       platform: "aarch64-apple-darwin",
       extension: "tar.gz",
@@ -118,6 +119,11 @@ export namespace RipgrepBinary {
       return Service.of({
         filepath: yield* Effect.cached(
           Effect.gen(function* () {
+            // Codev: release builds ship rg beside the executable, because corporate networks block the GitHub
+            // download below and file search and the grep and glob tools need it.
+            const bundled = path.join(path.dirname(process.execPath), process.platform === "win32" ? "rg.exe" : "rg")
+            if (yield* fs.isFile(bundled).pipe(Effect.orDie)) return bundled
+
             const system = yield* Effect.sync(() => findExecutable(process.platform === "win32" ? "rg.exe" : "rg"))
             if (system && (yield* fs.isFile(system).pipe(Effect.orDie))) return system
 
