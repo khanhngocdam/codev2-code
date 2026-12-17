@@ -217,30 +217,33 @@ describe("fetchModelCosts", () => {
 })
 
 describe("validateApiKey", () => {
-  test("returns true on a 2xx from /key/info at the gateway root", async () => {
-    handler = () => Response.json({ ok: true })
+  test("asks /v1/models with the key, whether or not the base URL ends in /v1", async () => {
+    handler = () => Response.json({ data: [{ id: "glm" }] })
     seen.length = 0
     expect(await validateApiKey("sk-test", base)).toBe(true)
-    // /key/info lives at the root, so a trailing /v1 is stripped before joining.
-    expect(seen.at(-1)).toEqual({ path: "/key/info", auth: "Bearer sk-test" })
+    expect(await validateApiKey("sk-test", `${base}/v1`)).toBe(true)
+    expect(seen).toEqual([
+      { path: "/v1/models", auth: "Bearer sk-test" },
+      { path: "/v1/models", auth: "Bearer sk-test" },
+    ])
   })
 
-  test("strips a trailing /v1 before appending /key/info", async () => {
-    handler = () => Response.json({ ok: true })
-    seen.length = 0
-    await validateApiKey("k", `${base}/v1`)
-    expect(seen.at(-1)?.path).toBe("/key/info")
-  })
-
-  test("returns false on 401/403 (invalid or revoked key)", async () => {
-    handler = () => new Response("nope", { status: 401 })
-    expect(await validateApiKey("k", base)).toBe(false)
-    handler = () => new Response("nope", { status: 403 })
-    expect(await validateApiKey("k", base)).toBe(false)
-  })
-
-  test("throws on other errors so callers can distinguish unreachable from bad key", async () => {
-    handler = () => new Response("boom", { status: 500 })
-    await expect(validateApiKey("k", base)).rejects.toThrow(/500/)
+  // AIGW deletes a key once it expires and answers token_not_found_in_db; an older LiteLLM answers an expired key with
+  // 400. Anything else means the gateway could not say, which callers must not act on.
+  test.each([
+    { answer: "401 for a deleted key", status: 401, type: "token_not_found_in_db", valid: false },
+    { answer: "401 without a body", status: 401, type: undefined, valid: false },
+    { answer: "403", status: 403, type: undefined, valid: false },
+    { answer: "400 for an expired key", status: 400, type: "expired_key", valid: false },
+    { answer: "400 for another reason", status: 400, type: "bad_request_error", valid: "throws" },
+    { answer: "404", status: 404, type: undefined, valid: "throws" },
+    { answer: "500", status: 500, type: undefined, valid: "throws" },
+  ])("$answer: $valid", async (row) => {
+    handler = () =>
+      row.type === undefined
+        ? new Response("nope", { status: row.status })
+        : Response.json({ error: { message: "m", type: row.type, code: String(row.status) } }, { status: row.status })
+    const result = await validateApiKey("k", base).catch(() => "throws")
+    expect(result).toBe(row.valid)
   })
 })

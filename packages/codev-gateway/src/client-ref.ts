@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { loadApiKey, loadGatewayUrl } from "./auth-file"
+import { deadKeyType } from "./backend"
 
 // "<key version>:<secret>", baked in by packages/cli/script/build.ts (see clientRefKeyDefine). Absent when running from
 // source, where the CODEV_CLIENT_REF_KEY environment variable takes its place.
@@ -15,6 +16,11 @@ declare const CODEV_CLIENT_REF_KEY: string
 export const CLIENT_APP = "codev2-code"
 const REQUEST_SOURCE = "user"
 
+// What a session shows when the gateway refuses the key. The TUI shows this text; the desktop recognizes the error type
+// and says the same in the app's language (packages/session-ui/src/timeline-next/errors.ts).
+const DEAD_KEY_MESSAGE = "Your AIGW API key has expired. Please log in again."
+const DEAD_KEY_TYPE = "aigw_key_expired"
+
 export type ClientRefKey = { version: string; secret: string }
 
 type Fetch = (input: Request | string | URL, init?: RequestInit) => Promise<Response>
@@ -25,20 +31,31 @@ let clockOffset = 0
 let cachedClientId: { path: string; id: string } | undefined
 
 /**
- * Wraps the server's one outbound fetch: signs the requests that go to the gateway and learns its clock from a 408.
- * Model requests share that fetch with web fetch, MCP and other providers, which pass through untouched: the headers
- * carry the install id, which no third party should see.
+ * Wraps the server's one outbound fetch: signs the requests that go to the gateway, learns its clock from a 408 and
+ * rewords its answer to a dead key. Model requests share that fetch with web fetch, MCP and other providers, which pass
+ * through untouched: the headers carry the install id, which no third party should see.
  */
 export function signedGatewayFetch(fetchFn: Fetch, version: string): Fetch {
   return async (input, init) => {
-    const key = clientRefKey()
     const apiKey = new Headers(init?.headers).get("authorization")?.match(/^Bearer (.+)$/)?.[1]
-    if (!init || !key || !apiKey || !isGatewayRequest(input, apiKey)) return fetchFn(input, init)
-    const response = await fetchFn(input, await signRequest(init, { key, apiKey, version }))
+    if (!init || !apiKey || !isGatewayRequest(input, apiKey)) return fetchFn(input, init)
+    const key = clientRefKey()
+    const response = await fetchFn(input, key ? await signRequest(init, { key, apiKey, version }) : init)
     const date = Date.parse(response.headers.get("date") ?? "")
     if (response.status === 408 && !Number.isNaN(date)) clockOffset = date - Date.now()
-    return response
+    if (response.ok) return response
+    return explainDeadKey(response)
   }
+}
+
+/**
+ * LiteLLM words a dead key for gateway admins ("Invalid proxy server token passed", with the key's tail and hash), and
+ * the session shows that message as is. The answer becomes a 401 that says what to do; 401 also where an older LiteLLM
+ * answers an expired key with 400, so the session reads it as an authentication failure.
+ */
+async function explainDeadKey(response: Response) {
+  if (!(await deadKeyType(response))) return response
+  return Response.json({ error: { message: DEAD_KEY_MESSAGE, type: DEAD_KEY_TYPE, code: "401" } }, { status: 401 })
 }
 
 /**

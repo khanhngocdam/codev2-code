@@ -300,6 +300,7 @@ export const dict = {
     "Presupuesto del modelo alcanzado · este modelo está en pausa hasta que se restablezca",
   "ui.sessionTurn.budgetLimit.useFreeModel": "Usar un modelo gratuito",
   "ui.sessionTurn.budgetLimit.switchModel": "Cambiar modelo",
+  "ui.sessionTurn.aigwKey.expired": "Tu clave de API de AIGW ha caducado. Vuelve a iniciar sesión.",
   "ui.sessionTurn.goLimit.title": "Has alcanzado tu límite de uso de OpenCode Go.",
   "ui.sessionTurn.goLimit.lineReset": "Has alcanzado tu límite de uso de OpenCode Go. Se restablece a las {{time}}.",
   "dialog.usageExceeded.freeTier.reset": "Tus mensajes gratuitos se restablecen a las {{time}}.",

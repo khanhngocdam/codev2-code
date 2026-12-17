@@ -25,7 +25,18 @@ export function errorInfo(message: Parameters<typeof usageLimit>[0]): TurnErrorI
     text: unwrapErrorMessage(message.error?.message ?? ""),
     ...usageLimit(message),
     ...budgetLimit(message),
+    ...aigwKey(message),
   }
+}
+
+// Codev: the server words AIGW's refusal of a dead API key in English and marks it (packages/codev-gateway,
+// client-ref.ts), so the row can say it in the app's language.
+function aigwKey(message: Pick<SessionMessageAssistant, "error">) {
+  if (message.error?.type !== "provider.auth") return {}
+
+  if (!/"type"\s*:\s*"aigw_key_expired"/.test(message.error.response?.body ?? "")) return {}
+
+  return { kind: "aigw-key" as const }
 }
 
 const MAX_RETRY_AFTER_MS = 45 * 86_400_000

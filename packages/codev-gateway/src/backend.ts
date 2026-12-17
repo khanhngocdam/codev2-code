@@ -303,19 +303,35 @@ function perMillion(perToken: unknown) {
   return Number((perToken * 1_000_000).toFixed(6))
 }
 
-// Validates a key against the gateway's /key/info endpoint (LiteLLM): true on
-// 2xx, false on 401/403 (invalid/revoked), throws on anything else so callers
-// can distinguish "key is bad" from "couldn't reach the gateway". /key/info
-// lives at the gateway root, so a trailing /v1 is stripped before joining.
+// Validates a key against the gateway's OpenAI-compatible /v1/models: true on
+// 2xx, false when the gateway refuses the key, throws on anything else so
+// callers can distinguish "key is bad" from "couldn't reach the gateway".
+// Not LiteLLM's /key/info: AIGW does not serve it, and its 404 read as
+// "couldn't tell", so a dead key was never replaced.
 export async function validateApiKey(apiKey: string, baseUrl: string, opts?: FetchOptions): Promise<boolean> {
   const fetchImpl = opts?.fetchImpl ?? fetch
-  const stripped = baseUrl.replace(/\/?v1\/?$/, "")
-  const url = `${stripped.endsWith("/") ? stripped : `${stripped}/`}key/info`
-  const res = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${apiKey}` },
+  const res = await fetchImpl(gatewayV1Url(baseUrl, "models"), {
+    headers: { accept: "application/json", Authorization: `Bearer ${apiKey}` },
     signal: AbortSignal.timeout(VALIDATE_TIMEOUT_MS),
   })
-  if (res.status === 401 || res.status === 403) return false
-  if (!res.ok) throw new Error(`Validation failed (${res.status}): ${res.statusText}`)
-  return true
+  if (res.ok) return true
+  if (res.status === 401 || res.status === 403 || (await deadKeyType(res))) return false
+  throw new Error(`Validation failed (${res.status}): ${res.statusText}`)
+}
+
+// LiteLLM's error types for a key the gateway will not take: deleted (AIGW
+// deletes a key once it expires and then answers token_not_found_in_db),
+// expired, or otherwise refused. An older LiteLLM answers an expired key with
+// 400, not 401, so the type decides.
+const DEAD_KEY_TYPES = new Set(["token_not_found_in_db", "expired_key", "auth_error"])
+
+// The LiteLLM error type of a gateway answer that refuses the key itself;
+// undefined for any other answer. Reads a clone, so the body stays readable.
+export async function deadKeyType(res: Response) {
+  const body = (await res
+    .clone()
+    .json()
+    .catch(() => undefined)) as { error?: { type?: unknown } } | undefined
+  const type = body?.error?.type
+  return typeof type === "string" && DEAD_KEY_TYPES.has(type) ? type : undefined
 }

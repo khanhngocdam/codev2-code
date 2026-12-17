@@ -4,7 +4,7 @@ import { GATEWAY_PROVIDER, LEGACY_GATEWAY_PROVIDER_IDS } from "./provider"
 import { probeSession, silentSso } from "./sso"
 
 // Cap the key check so a slow or hung gateway never delays startup. A real
-// /key/info round-trip is far under this; past it we cannot prove the key is
+// /v1/models round-trip is far under this; past it we cannot prove the key is
 // dead, so we leave it alone (mirrors codev-hub's launch pre-flight).
 const KEY_CHECK_TIMEOUT_MS = 2_500
 
