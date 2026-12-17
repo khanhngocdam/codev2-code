@@ -2,7 +2,7 @@
 
 Target: OpenCode 2.3.0 at the commit pinned in `codev.upstream.json`.
 Source: Codev 1.18.23-9. Keep the v2 UI and integrate existing backend services.
-Experimental command: `codev2`; v1 remains installed independently.
+Experimental command: `codev2`; the v1 CLI remains installed independently. The prod desktop app updates v1's in place.
 
 ## Status
 
@@ -10,7 +10,7 @@ Experimental command: `codev2`; v1 remains installed independently.
 | --- | --- | --- |
 | Fork governance | Implemented, verification pending | Missing divergence fails CI; upstream history retained |
 | Brand and isolated CLI/service | Implemented, verification pending | Run alongside v1 without shared state or ports |
-| Desktop identity and update isolation | Implemented, verification pending | Installer/deep links/updater never target v1 or upstream |
+| Desktop identity and updates | Implemented, verification pending | Prod installs and updates over v1 (v1's app ID and feed) with its own data folder; dev/beta and deep links never target v1 or upstream |
 | Gateway/SSO | Implemented (package + CLI `configure` + TUI `DialogConfigure`); desktop `codev-account` GUI plugin (SSO log in/out, key pre-flight, expired-session hold) typechecked and bundled, not exercised live | Configure, login, models and expired-key recovery on v2 |
 | SkillHub/Stack/Office/CodeGraph | Implemented (package + CLI `skill`/`codegraph`; v1's server routes ported as experimental `/api/experimental/skillhub` with a route test; v1's Skill Hub UI ported as the `codev-skillhub` GUI plugin, a dialog opened from the sidebar above Settings; not exercised against the live hub; TUI Skill Stack dialog still follow-up) | Install/use/update against existing services |
 | Upload/statistics | Implemented (package + CLI; server stats reader uses v2 `/api/session` adapter) | v2 adapter, backend payload compatibility, opt-out and deduplication |
@@ -45,7 +45,7 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
 - CLI updates (v1 parity): npm `codev2-code` dist-tag check, TUI notification and `/update`, `codev2 upgrade`;
   silent same-minor install only under `autoupdate: true`. Not yet verified with a real npm release on Windows.
 - Desktop updates (v1 parity): the `desktop-release` workflow builds v1's files and layout, and prod builds update from
-  `codev2/` in v1's MinIO bucket, beside v1's own feed. Macs without an Apple certificate use v1's swap instead of
+  v1's feed in its MinIO bucket and have v1's app ID, so installed v1 apps update to them. Macs without an Apple certificate use v1's swap instead of
   Squirrel.Mac. Unit-tested; not yet verified with a real release on any system.
 - Desktop SSO (v1 rows v1-034, v1-225): the built-in GUI plugin `packages/gui-plugins/src/codev-account` ports v1's
   configure gate and setup dialog (Login with SSO, Custom provider, Connect provider; the SSO step with link,

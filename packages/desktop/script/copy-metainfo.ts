@@ -4,9 +4,9 @@ const arg = process.argv[2]
 
 const channel = arg === "dev" || arg === "beta" || arg === "prod" ? arg : resolveChannel()
 
-const appId = channel === "prod" ? "ai.codev2.desktop" : `ai.codev2.desktop.${channel}`
+const appId = channel === "prod" ? "ai.codev.desktop" : `ai.codev2.desktop.${channel}`
 
-const productName = channel === "prod" ? "Codev Code 2.0" : `Codev Code 2.0 ${channel.charAt(0).toUpperCase() + channel.slice(1)}`
+const productName = channel === "prod" ? "CoDev" : `Codev Code 2.0 ${channel.charAt(0).toUpperCase() + channel.slice(1)}`
 
 const summary = `Open source AI coding agent${channel !== "prod" ? ` (${channel})` : ""}`
 

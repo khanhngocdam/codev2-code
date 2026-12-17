@@ -18,11 +18,15 @@ const BOOKED_MS = 20_000
 // How long after a reset to ask: the CoDev backend may repeat its last answer for 10 seconds.
 const RESET_MS = 15_000
 
+// How soon to ask again after a failed request, waiting longer while it keeps failing. At launch the first request
+// can fail while another process renews the shared SSO session, and the ring stays hidden until one works.
+const RETRY_MS = [3_000, 10_000, 30_000, 60_000]
+
 export type UsageModel = ReturnType<typeof createUsage>
 
 /**
  * The signed-in user's usage limits, kept current while the app is open: on sign-in, while the agent works, after each
- * answer, when a limit resets, every few minutes, and whenever `refresh` is called. The numbers always come from AIGW,
+ * answer, when a limit resets, every few minutes, soon after a failed request, and whenever `refresh` is called. The numbers always come from AIGW,
  * which also enforces them; nothing is added up here.
  *
  * @param input - The signed-in email, the server whose sessions spend, and the request itself.
@@ -52,6 +56,22 @@ export function createUsage(input: {
     const timer = setInterval(refresh, POLL_MS)
     onCleanup(() => clearInterval(timer))
   })
+
+  // Keyed on the attempt, so each failure waits once; a new request clears `error` and the timer with it. Plus one,
+  // because the first attempt is 0 and a falsy key reads as none.
+  let failures = 0
+
+  createKeyed(
+    () => (result.error === undefined ? undefined : attempt() + 1),
+    () => {
+      const timer = setTimeout(refresh, RETRY_MS[Math.min(failures++, RETRY_MS.length - 1)])
+      onCleanup(() => clearTimeout(timer))
+    },
+  )
+  createKeyed(
+    () => result.latest,
+    () => void (failures = 0),
+  )
 
   createKeyed(
     () => (email() ? input.server()?.data : undefined),

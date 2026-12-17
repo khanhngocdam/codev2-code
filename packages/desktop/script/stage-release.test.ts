@@ -26,9 +26,9 @@ async function dist(files: Record<string, string>) {
 
 test("a release holds the installers under their version and manifests that point there", async () => {
   const dir = await dist({
-    "latest.yml": manifest("codev2-desktop-win.exe"),
-    "codev2-desktop-win.exe": "exe",
-    "codev2-desktop-win.exe.blockmap": "map",
+    "latest.yml": manifest("codev-code-desktop-win.exe"),
+    "codev-code-desktop-win.exe": "exe",
+    "codev-code-desktop-win.exe.blockmap": "map",
     "builder-debug.yml": "debug",
     "win-unpacked/app.exe": "app",
   })
@@ -37,15 +37,22 @@ test("a release holds the installers under their version and manifests that poin
     await stageRelease(dir, "2.3.0-6")
     expect(
       (await readdir(path.join(dir, "release"), { recursive: true })).map((name) => name.replaceAll("\\", "/")).sort(),
-    ).toEqual(["2.3.0-6", "2.3.0-6/codev2-desktop-win.exe", "2.3.0-6/codev2-desktop-win.exe.blockmap", "latest.yml"])
-    expect(await Bun.file(path.join(dir, "release/latest.yml")).text()).toBe(manifest("2.3.0-6/codev2-desktop-win.exe"))
+    ).toEqual([
+      "2.3.0-6",
+      "2.3.0-6/codev-code-desktop-win.exe",
+      "2.3.0-6/codev-code-desktop-win.exe.blockmap",
+      "latest.yml",
+    ])
+    expect(await Bun.file(path.join(dir, "release/latest.yml")).text()).toBe(
+      manifest("2.3.0-6/codev-code-desktop-win.exe"),
+    )
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
 test("a manifest that names a missing installer stops the release", async () => {
-  const dir = await dist({ "latest.yml": manifest("other.exe"), "codev2-desktop-win.exe": "exe" })
+  const dir = await dist({ "latest.yml": manifest("other.exe"), "codev-code-desktop-win.exe": "exe" })
 
   try {
     await expect(stageRelease(dir, "2.3.0-6")).rejects.toThrow("other.exe")
