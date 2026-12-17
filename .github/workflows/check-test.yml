@@ -1,13 +1,9 @@
 name: check-test
 
 # Pull requests run the fast tier: the affected unit tests on Linux. The full tier — unit tests on Windows, the
-# compiled builds, and the Playwright suites on both OSes — runs on pushes to dev and beta and on nightly and manual
-# runs. A stable release also runs it through release.yml's gate, with the browser suites on Linux only.
+# compiled builds, and the Playwright suites on both OSes — runs only on manual runs, because every run is billed
+# to this repository's GitHub Actions minutes.
 on:
-  push:
-    branches:
-      - dev
-      - beta
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -51,7 +47,7 @@ jobs:
   affected:
     name: affected packages
     if: ${{ !github.event.pull_request.draft && github.event_name != 'pull_request' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     outputs:
       e2e: ${{ steps.packages.outputs.app }}
     steps:
@@ -83,8 +79,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests run Linux only; Windows runs the same tests on pushes, nightly runs and the release gate.
-        settings: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"linux","host":"blacksmith-4vcpu-ubuntu-2404"}]' || '[{"name":"linux","host":"blacksmith-4vcpu-ubuntu-2404"},{"name":"windows","host":"blacksmith-4vcpu-windows-2025"}]') }}
+        # Pull requests run Linux only; Windows runs the same tests on manual runs.
+        settings: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"linux","host":"ubuntu-24.04"}]' || '[{"name":"linux","host":"ubuntu-24.04"},{"name":"windows","host":"windows-2025"}]') }}
     runs-on: ${{ matrix.settings.host }}
     defaults:
       run:
@@ -119,14 +115,14 @@ jobs:
           git config --global user.name "opencode"
 
       - name: Run unit tests
-        timeout-minutes: 20
+        timeout-minutes: 40
         run: |
-          # The runners have four vCPUs, and each Bun test process performs its own concurrent work.
+          # The runners have two vCPUs, and each Bun test process performs its own concurrent work.
           if [ "$AFFECTED" = "true" ]; then
-            GITHUB_ACTIONS=false bun turbo test --affected --concurrency=3
+            GITHUB_ACTIONS=false bun turbo test --affected --concurrency=2
             exit 0
           fi
-          GITHUB_ACTIONS=false bun turbo test --concurrency=3
+          GITHUB_ACTIONS=false bun turbo test --concurrency=2
         env:
           OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER: ${{ runner.os == 'Windows' && 'true' || 'false' }}
 
@@ -164,9 +160,9 @@ jobs:
       matrix:
         settings:
           - name: linux
-            host: blacksmith-4vcpu-ubuntu-2404
+            host: ubuntu-24.04
           - name: windows
-            host: blacksmith-4vcpu-windows-2025
+            host: windows-2025
     runs-on: ${{ matrix.settings.host }}
     defaults:
       run:
@@ -230,7 +226,7 @@ jobs:
       matrix:
         # The release gate runs the Linux browser suites only: the Windows legs still fail on dev pushes often
         # enough that a stable release must not wait for them. Pushes and nightly runs cover Windows.
-        settings: ${{ fromJSON(inputs.release_gate && '[{"name":"linux","host":"blacksmith-4vcpu-ubuntu-2404"}]' || '[{"name":"linux","host":"blacksmith-4vcpu-ubuntu-2404"},{"name":"windows","host":"blacksmith-4vcpu-windows-2025"}]') }}
+        settings: ${{ fromJSON(inputs.release_gate && '[{"name":"linux","host":"ubuntu-24.04"}]' || '[{"name":"linux","host":"ubuntu-24.04"},{"name":"windows","host":"windows-2025"}]') }}
         quarantine: ${{ fromJSON(inputs.quarantine && '[true]' || '[false]') }}
         # Playwright splits whole spec files across shards by test count, not duration. Every app-N
         # entry must use the same total, and the entries must cover 1..total. The service worker suite
