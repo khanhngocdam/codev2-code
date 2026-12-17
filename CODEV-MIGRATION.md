@@ -44,6 +44,9 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
   Unit-tested and checked end to end against a fake gateway; not yet verified by AIGW, which does not check them yet.
 - CLI updates (v1 parity): npm `codev2-code` dist-tag check, TUI notification and `/update`, `codev2 upgrade`;
   silent same-minor install only under `autoupdate: true`. Not yet verified with a real npm release on Windows.
+- Desktop updates (v1 parity): the `desktop-release` workflow builds v1's files and layout, and prod builds update from
+  `codev2/` in v1's MinIO bucket, beside v1's own feed. Macs without an Apple certificate use v1's swap instead of
+  Squirrel.Mac. Unit-tested; not yet verified with a real release on any system.
 - Desktop SSO (v1 rows v1-034, v1-225): the built-in GUI plugin `packages/gui-plugins/src/codev-account` ports v1's
   configure gate and setup dialog (Login with SSO, Custom provider, Connect provider; the SSO step with link,
   open/copy and paste-back; a manual key when the gateway refuses one; the default model), v1's sidebar Settings row and account entry

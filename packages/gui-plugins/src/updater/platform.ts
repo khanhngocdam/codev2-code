@@ -1,9 +1,11 @@
 import { execFile } from "node:child_process"
+import { join } from "node:path"
 import { promisify } from "node:util"
 import { app, autoUpdater } from "electron"
 import pkg from "electron-updater"
 import { Effect } from "effect"
 import type { Platform } from "./machine"
+import { appBundlePath, isSigned, stageMacUpdate, swapMacUpdate } from "./mac-update"
 
 const updateClient = pkg.autoUpdater
 
@@ -25,9 +27,12 @@ export const make = Effect.fn("Updater.platform")(function* (channel: string) {
   updateClient.channel = "latest"
   updateClient.requestHeaders = { "User-Agent": userAgent }
   updateClient.allowPrerelease = false
-  updateClient.allowDowngrade = true
+  // Codev2: the feed is a bucket filled by hand, so an older latest.yml put back there must not downgrade everyone.
+  updateClient.allowDowngrade = false
   updateClient.autoDownload = false
-  updateClient.autoInstallOnAppQuit = process.platform === "darwin"
+  const bundle = appBundlePath(process.execPath)
+  const squirrel = process.platform === "darwin" && (yield* Effect.promise(() => isSigned(bundle)))
+  updateClient.autoInstallOnAppQuit = squirrel
   yield* Effect.logInfo("auto updater configured", {
     channel: updateClient.channel,
     allowPrerelease: updateClient.allowPrerelease,
@@ -58,10 +63,44 @@ export const make = Effect.fn("Updater.platform")(function* (channel: string) {
       },
       catch: (error) => error,
     }),
-    stageUpdate,
-    installAndRestart,
+    ...(process.platform === "darwin" && !squirrel ? unsignedMac(bundle) : { stageUpdate, installAndRestart }),
   } satisfies Platform
 })
+
+type StagedUpdate = { readonly staged: string; readonly zip: string }
+
+/** Codev2: installs updates without Squirrel.Mac, which only takes apps signed with an Apple certificate. */
+function unsignedMac(bundle: string) {
+  let update: StagedUpdate | undefined
+
+  return {
+    stageUpdate: () =>
+      Effect.tryPromise({
+        try: async () => {
+          const zip = (await updateClient.downloadUpdate()).find((file) => file.endsWith(".zip"))
+
+          if (!zip) throw new Error("The update has no zip file")
+          update = { zip, staged: await stageMacUpdate({ zip, app: bundle }) }
+        },
+        catch: (error) => error,
+      }),
+    installAndRestart: Effect.try({
+      try: () => {
+        if (!update) throw new Error("The update is not downloaded")
+        swapMacUpdate({
+          app: bundle,
+          staged: update.staged,
+          zip: update.zip,
+          pid: process.pid,
+          log: join(app.getPath("userData"), "update-install.log"),
+          relaunch: true,
+        })
+        app.quit()
+      },
+      catch: (error) => error,
+    }),
+  }
+}
 
 function stageUpdate(options: { readonly differential: boolean }) {
   if (process.platform !== "darwin")
