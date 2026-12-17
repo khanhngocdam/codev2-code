@@ -16,7 +16,7 @@ jobs:
   check:
     name: typecheck
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -32,7 +32,8 @@ jobs:
 
       # Local `bun run check` uses `bun check`; CI keeps the official TypeScript compiler as the source of truth.
       - name: Typecheck (TypeScript 7.1)
-        run: bun run typecheck:tsc
+        # One package at a time: GitHub's runners for private repositories have 8 GB of memory.
+        run: bun turbo typecheck:tsc --concurrency=1
 
       # Every GUI package file (app, desktop, gui-plugins, the plugin package's GUI SDK, ui, session-ui) a pull request adds or edits must be free of
       # oxlint problems, warn-level rules (anti-slop) included. Other packages are not affected.
