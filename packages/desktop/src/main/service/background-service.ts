@@ -11,6 +11,7 @@ import { keptStages, serviceVersion, shouldRetryEnsure } from "./cli-version"
 import { DesktopCli } from "./desktop-cli"
 import { SidecarCredentials } from "./sidecar-credentials"
 import { takeSidecarProbe } from "./sidecar-probe"
+import { V1History } from "./v1-history"
 
 export * as BackgroundService from "./background-service"
 
@@ -102,6 +103,10 @@ const prepare = Effect.fn("BackgroundService.prepare")(function* (mode: Backgrou
   const path = yield* Path.Path
   const desktopCli = yield* DesktopCli.Service
   const isolated = !app.isPackaged && process.env.OPENCODE_DESKTOP_ISOLATED_SERVER === "1"
+
+  // Codev2: before the server first opens its database, so that an update over v1 keeps v1's chats.
+  if (app.isPackaged && CHANNEL === "prod")
+    yield* V1History.importOnce(process.env.XDG_DATA_HOME || path.join(app.getPath("home"), ".local", "share"))
   const cli = yield* desktopCli.resolve
   const version = serviceVersion({ channel: CHANNEL, isolated, mode, version: cli.version })
 
