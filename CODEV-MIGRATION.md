@@ -1,6 +1,6 @@
 # Codev2 migration
 
-Target: OpenCode 2.3.0 at the commit pinned in `codev.upstream.json`.
+Target: OpenCode 2.5.1 at the commit pinned in `codev.upstream.json`.
 Source: Codev 1.18.23-9. Keep the v2 UI and integrate existing backend services.
 Experimental command: `codev2`; the v1 CLI remains installed independently. The prod desktop app updates v1's in place.
 
@@ -102,23 +102,23 @@ installs next to Codev v1 and OpenCode without sharing commands or keybindings b
 `drop` (not applicable to the fork), or `review` (needs manual comparison against v2). No row is `pending`.
 `review` rows are not evidence of implementation.
 
-## First build (`2.3.0-1`)
+## First build (`2.5.1-1`)
 
 Version rule matches Codev v1: upstream base + fork revision suffix.
 
 ```sh
-bun bump 2.3.0-1
-# or: bun bump   # auto → 2.3.0-1 from 2.3.0
+bun bump 2.5.1-1
+# or: bun bump   # auto → 2.5.1-1 from 2.5.1
 
 # CLI (all platforms for npm; use --single --baseline for local/desktop-only)
 cd packages/cli
-$env:OPENCODE_VERSION="2.3.0-1"
+$env:OPENCODE_VERSION="2.5.1-1"
 $env:OPENCODE_CHANNEL="latest"
 bun run build
 
 # Desktop (requires CLI dist above, prefers baseline)
 cd ../desktop
-$env:OPENCODE_VERSION="2.3.0-1"
+$env:OPENCODE_VERSION="2.5.1-1"
 $env:OPENCODE_CHANNEL="latest"
 bun run build
 bun run pack

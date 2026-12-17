@@ -112,11 +112,6 @@ async function copyCliToResources(pkg: string, dest: string) {
   await copyFile(join(pkg, "bin", cli.os === "win32" ? "opencode.exe" : "opencode"), dest)
   await prepareCli(dest)
 
-  // Codev: the ripgrep the CLI build bundles goes beside it, where the server looks first.
-  const ripgrep = cli.os === "win32" ? "rg.exe" : "rg"
-  await copyFile(join(pkg, "bin", ripgrep), join(dirname(dest), ripgrep))
-  await prepareCli(join(dirname(dest), ripgrep))
-
   const manifest = Option.getOrUndefined(
     Schema.decodeUnknownOption(Manifest)(await Bun.file(join(pkg, "package.json")).text()),
   )

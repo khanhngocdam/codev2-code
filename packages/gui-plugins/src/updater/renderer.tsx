@@ -97,12 +97,16 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("section.title")
     },
     get entries() {
-      return [{ id: "settings-check-updates", title: ctx.t("check.title") }]
+      return [
+        { id: "settings-install-on-quit", title: ctx.t("installOnQuit.title") },
+        { id: "settings-check-updates", title: ctx.t("check.title") },
+      ]
     },
     render: () => (
       <Suspense>
         <Section
           action={() => updaterAction(state(), windowState())}
+          updaterDisabled={() => state()?.status === "disabled"}
           run={() => {
             const run = updaterAction(state(), windowState()).run
 

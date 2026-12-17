@@ -202,6 +202,10 @@
     );
   }
 
+  [data-slot="session-timeline-scroll"] > .scroll-view__viewport:has(> [data-slot="session-header-inset"]) {
+    scroll-padding-block-start: calc(var(--sticky-accordion-top, 0px) + 16px);
+  }
+
   /* The review panel's visible width, which the header fade below tracks while the panel animates. Its fixed-width
      content holds nothing else that reads it. */
   #review-panel,
@@ -210,7 +214,8 @@
   }
 
   /* Like the composer toolbar, fade only clipped content without reserving layout space.
-     The fade contracts as overflow clears; the second mask preserves the header divider. */
+     The fade contracts as overflow clears; the second mask preserves the header divider.
+     The third keeps the review toggle's slot at the bar's end. */
   #review-panel .session-review-v2-tabs-bar {
     --session-review-header-fade: clamp(0px, calc(100% - 100cqi), 24px);
     mask-image:
@@ -219,7 +224,7 @@
         #000 calc(100cqi - 40px - var(--session-review-header-fade)),
         transparent calc(100cqi - 40px)
       ),
-      linear-gradient(to top, #000 1px, transparent 1px);
+      linear-gradient(to top, #000 1px, transparent 1px), linear-gradient(to left, #000 40px, transparent 40px);
 
     &:dir(rtl) {
       mask-image:
@@ -228,7 +233,7 @@
           #000 calc(100cqi - 40px - var(--session-review-header-fade)),
           transparent calc(100cqi - 40px)
         ),
-        linear-gradient(to top, #000 1px, transparent 1px);
+        linear-gradient(to top, #000 1px, transparent 1px), linear-gradient(to right, #000 40px, transparent 40px);
     }
   }
 
@@ -351,12 +356,6 @@
     border-top-color: var(--v2-icon-icon-accent);
     animation: titlebar-update-loader-spin 0.67s linear infinite;
     transform-origin: 50% 50%;
-  }
-
-  :root[data-motion="reduce"] {
-    [data-slot="titlebar-update-loader"] {
-      animation: none;
-    }
   }
 
   @keyframes titlebar-update-loader-spin {

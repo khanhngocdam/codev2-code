@@ -227,7 +227,7 @@ async function configureGateway(ctx: FlowContext, creds: { apiKey: string; baseU
   void readUsage().catch(() => undefined)
 
   ctx.toast.show({ variant: "success", message: "Codev Code 2.0 configured. Choose a model." })
-  ctx.dialog.replace(() => <DialogModel providerID={GATEWAY_PROVIDER.id} />)
+  ctx.dialog.replace(() => <DialogModel integrationID={GATEWAY_PROVIDER.id} />)
 }
 
 // v1 parity: a user-named OpenAI-compatible provider. Its config block is keyless like the gateway's; the key is a v2
@@ -260,7 +260,7 @@ async function runCustomProviderFlow(ctx: FlowContext) {
   )
   await replaceCredential(ctx, { integrationID: provider.id, label: provider.name, key: apiKey })
   ctx.toast.show({ variant: "success", message: `${provider.name} added. Choose a model.` })
-  ctx.dialog.replace(() => <DialogModel providerID={provider.id} />)
+  ctx.dialog.replace(() => <DialogModel integrationID={provider.id} />)
 }
 
 /** Stores `key` as the integration's credential and removes the earlier ones, so a new key never piles up accounts. */

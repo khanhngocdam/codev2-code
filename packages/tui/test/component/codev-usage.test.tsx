@@ -287,6 +287,7 @@ async function footer(input: { width: number; sessionID?: string; subagent?: boo
         },
       },
       shell: { list: () => [] },
+      job: { list: () => [] },
       location: { model: { list: () => [{ providerID: "provider", id: "model", limit: { context: 260_000 } }] } },
     },
   } as unknown as Context

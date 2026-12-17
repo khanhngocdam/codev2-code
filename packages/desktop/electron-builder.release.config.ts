@@ -50,7 +50,7 @@ export function getReleaseConfig(os: string = process.platform): Configuration {
       {
         from: "dist/cli/${arch}",
         to: "",
-        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version", "rg", "rg.exe"],
+        filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version"],
       },
     ],
     afterPack: async (context) => {
@@ -65,10 +65,8 @@ export function getReleaseConfig(os: string = process.platform): Configuration {
       // The x64 and ARM64 apps passed the check above before they were merged into this one.
       const resources = context.packager.getResourcesDir(context.appOutDir)
 
-      for (const file of ["opencode-cli", "rg"]) {
-        await NativeArch.verify(path.join(resources, file), "x64")
-        await NativeArch.verify(path.join(resources, file), "arm64")
-      }
+      await NativeArch.verify(path.join(resources, "opencode-cli"), "x64")
+      await NativeArch.verify(path.join(resources, "opencode-cli"), "arm64")
     },
     mac: {
       ...config.mac,

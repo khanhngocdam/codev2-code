@@ -14,6 +14,7 @@ import wsl from "./wsl"
 import microsoftOffice from "./microsoft-office"
 import sources from "./sources"
 import goal from "./goal"
+import mcpApp from "./mcp-app"
 import codevAccount from "./codev-account"
 import codevSkillhub from "./codev-skillhub"
 
@@ -34,6 +35,7 @@ export const builtins = compose({
   "microsoft-office": microsoftOffice,
   sources,
   goal,
+  "mcp-app": mcpApp,
   "codev-account": { ...codevAccount, mainEntry: () => import("./codev-account/main") },
   "codev-skillhub": codevSkillhub,
 })

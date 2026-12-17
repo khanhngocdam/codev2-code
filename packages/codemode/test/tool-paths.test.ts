@@ -111,14 +111,18 @@ describe("callable namespaces", () => {
 
   test("an unknown tool names the closest match", async () => {
     const diagnostic = await failure(runtime, `return await tools.issues["get-list"]({})`)
-    expect(diagnostic.message).toBe("Unknown tool 'issues.get-list'. Did you mean tools.issues.list?")
+    expect(diagnostic.message).toBe(
+      "Error: Unknown tool 'issues.get-list'. Did you mean tools.issues.list?\n    at <program>:1:14",
+    )
   })
 
   test("a namespace without its own tool stays non-callable", async () => {
     const nested = CodeMode.make({ tools: { "issues.list": echo("List issues", "list") } })
     const diagnostic = await failure(nested, `return await tools.issues({})`)
     expect(diagnostic.kind).toBe("UnknownTool")
-    expect(diagnostic.message).toBe("Tool 'issues' is not callable, it is a namespace. Did you mean tools.issues.list?")
+    expect(diagnostic.message).toBe(
+      "Error: Tool 'issues' is not callable, it is a namespace. Did you mean tools.issues.list?\n    at <program>:1:14",
+    )
     expect(diagnostic.suggestions).toEqual(["Use search to find available tools."])
   })
 
@@ -130,7 +134,7 @@ describe("callable namespaces", () => {
     })
     const diagnostic = await failure(nested, `return await tools.issues({})`)
     expect(diagnostic.message).toBe(
-      "Tool 'issues' is not callable, it is a namespace. Did you mean tools.issues.issues, tools.issues.archive, or tools.issues.create?",
+      "Error: Tool 'issues' is not callable, it is a namespace. Did you mean tools.issues.issues, tools.issues.archive, or tools.issues.create?\n    at <program>:1:14",
     )
     expect(diagnostic.suggestions).toEqual([`2 more under 'issues'. Use search({ namespace: "issues" }) to list them.`])
   })
@@ -479,5 +483,51 @@ describe("tool references under ==", () => {
          return [o == tools.probe, tools == { a: 1 }, tools.probe == null, calls]`,
       ),
     ).toEqual([false, false, false, 0])
+  })
+})
+
+describe("unknown tool calls reject their promise", () => {
+  const runtime = CodeMode.make({ tools: { shop: { show: echo("Show", "shown"), list: echo("List", "listed") } } })
+
+  test("try/await catches the rejection", async () => {
+    expect(
+      await value(runtime, `try { await tools.shop.nope({}) } catch (error) { return error.message }`),
+    ).toBe("Unknown tool 'shop.nope'.")
+  })
+
+  test(".catch on the call sees the rejection", async () => {
+    expect(await value(runtime, `return await tools.shop.nope({}).catch((error) => error.message)`)).toBe(
+      "Unknown tool 'shop.nope'.",
+    )
+  })
+
+  test("Promise.allSettled settles an unknown tool as rejected", async () => {
+    expect(
+      await value(
+        runtime,
+        `const settled = await Promise.allSettled([tools.shop.show({}), tools.shop.nope({})])
+         return settled.map((result) => result.status)`,
+      ),
+    ).toEqual(["fulfilled", "rejected"])
+  })
+
+  test("calling a namespace rejects too", async () => {
+    expect(await value(runtime, `return await tools.shop({}).catch((error) => error.message)`)).toBe(
+      "Tool 'shop' is not callable, it is a namespace. Did you mean tools.shop.list or tools.shop.show?",
+    )
+  })
+
+  test("an unhandled rejection keeps its diagnostic", async () => {
+    const unknown = await failure(runtime, `return await tools.shop.shows({})`)
+    expect(unknown.kind).toBe("UnknownTool")
+    expect(unknown.message).toBe("Error: Unknown tool 'shop.shows'. Did you mean tools.shop.show?\n    at <program>:1:14")
+    expect(unknown.suggestions).toEqual(["Use search to find available tools."])
+  })
+
+  test("reading an unknown path is unchanged", async () => {
+    expect(await value(runtime, `return [typeof tools.shop.nope, Object.keys(tools.shop)]`)).toEqual([
+      "function",
+      ["show", "list"],
+    ])
   })
 })

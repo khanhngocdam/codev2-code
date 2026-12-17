@@ -15,9 +15,34 @@ const restartTimeout = 10_000
 
 const unpackTimeout = 120_000
 
-export const make = Effect.fn("Updater.platform")(function* (channel: string) {
+export type DesktopPlatform = Platform & {
+  /** Updates whether a downloaded update installs automatically when the app quits. */
+  readonly setInstallOnQuit: (enabled: boolean) => void
+  /** macOS only: true once Squirrel.Mac has staged an update for the next quit. */
+  readonly isPendingQuitInstall: () => boolean
+}
+
+export const make = Effect.fn("Updater.platform")(function* (
+  channel: string,
+  options: {
+    readonly installOnQuit: boolean
+    readonly onQuitPendingChanged?: () => void
+  },
+) {
   const userAgent = `opencode/${channel === "prod" ? "latest" : channel}/${app.getVersion()}/desktop`
   const runFork = Effect.runForkWith(yield* Effect.context())
+
+  const quitState = {
+    installOnQuit: options.installOnQuit,
+    downloading: false,
+    // macOS only: tracks whether electron-updater has a zip ready on its local Squirrel proxy and whether
+    // Squirrel.Mac has already fetched it (which arms Squirrel's automatic install-on-quit).
+    macDownloadId: 0,
+    macDownloaded: false,
+    squirrelStaged: false,
+    squirrelStaging: false,
+  }
+
   updateClient.logger = {
     info: (...args) => runFork(Effect.logInfo(...args)),
     warn: (...args) => runFork(Effect.logWarning(...args)),
@@ -31,13 +56,204 @@ export const make = Effect.fn("Updater.platform")(function* (channel: string) {
   updateClient.allowDowngrade = false
   updateClient.autoDownload = false
   const bundle = appBundlePath(process.execPath)
-  const squirrel = process.platform === "darwin" && (yield* Effect.promise(() => isSigned(bundle)))
-  updateClient.autoInstallOnAppQuit = squirrel
+  const unsigned = process.platform === "darwin" && !(yield* Effect.promise(() => isSigned(bundle)))
+  updateClient.autoInstallOnAppQuit = options.installOnQuit && !unsigned
   yield* Effect.logInfo("auto updater configured", {
     channel: updateClient.channel,
     allowPrerelease: updateClient.allowPrerelease,
     allowDowngrade: updateClient.allowDowngrade,
+    autoInstallOnAppQuit: updateClient.autoInstallOnAppQuit,
     currentVersion: app.getVersion(),
+  })
+
+  const setSquirrelStaged = (staged: boolean) => {
+    if (quitState.squirrelStaged === staged) return
+    quitState.squirrelStaged = staged
+    options.onQuitPendingChanged?.()
+  }
+
+  const stageMacWithSquirrel = () => {
+    if (
+      process.platform !== "darwin" ||
+      !quitState.macDownloaded ||
+      quitState.squirrelStaged ||
+      quitState.squirrelStaging
+    )
+      return
+
+    const id = quitState.macDownloadId
+    quitState.squirrelStaging = true
+
+    const cleanup = () => {
+      autoUpdater.removeListener("update-downloaded", complete)
+      updateClient.removeListener("error", fail)
+    }
+
+    const complete = () => {
+      cleanup()
+
+      if (id !== quitState.macDownloadId) return
+      quitState.squirrelStaging = false
+      setSquirrelStaged(true)
+    }
+
+    const fail = (error: Error) => {
+      cleanup()
+
+      if (id !== quitState.macDownloadId) return
+      quitState.squirrelStaging = false
+      runFork(Effect.logWarning("failed to stage update for quit on macOS", { message: error.message }))
+    }
+
+    autoUpdater.once("update-downloaded", complete)
+    updateClient.once("error", fail)
+    autoUpdater.checkForUpdates()
+  }
+
+  const setInstallOnQuit = (enabled: boolean) => {
+    quitState.installOnQuit = enabled
+
+    if (!quitState.downloading) updateClient.autoInstallOnAppQuit = enabled
+    runFork(Effect.logInfo("auto install on quit updated", { enabled }))
+
+    if (enabled) stageMacWithSquirrel()
+  }
+
+  const stageUpdate = (stageOptions: { readonly differential: boolean }) => {
+    if (process.platform !== "darwin")
+      return Effect.tryPromise({
+        try: async () => {
+          // Only the NSIS cache goes stale: macOS refreshes its cached zip with every download and AppImage reads the
+          // blockmap embedded in the running file. An emulated x64 install updates to the ARM64 installer, which cannot
+          // be patched from the cached x64 one.
+          updateClient.disableDifferentialDownload =
+            process.platform === "win32" && (!stageOptions.differential || app.runningUnderARM64Translation)
+          // BaseUpdater registers its one-time app quit listener inside downloadUpdate() only when
+          // autoInstallOnAppQuit is true, and re-checks autoInstallOnAppQuit inside that listener at quit time.
+          // Keeping it true across the download lets toggling the setting on later install an already-staged update.
+          quitState.downloading = true
+          updateClient.autoInstallOnAppQuit = true
+
+          try {
+            return await updateClient.downloadUpdate()
+          } finally {
+            quitState.downloading = false
+            updateClient.autoInstallOnAppQuit = quitState.installOnQuit
+          }
+        },
+        catch: (error) => error,
+      }).pipe(Effect.flatMap(unpackInstaller))
+
+    const downloadId = ++quitState.macDownloadId
+    quitState.macDownloaded = false
+    quitState.squirrelStaging = false
+    setSquirrelStaged(false)
+
+    if (!quitState.installOnQuit)
+      return Effect.tryPromise({
+        try: async () => {
+          quitState.downloading = true
+          updateClient.autoInstallOnAppQuit = false
+
+          try {
+            await updateClient.downloadUpdate()
+          } finally {
+            quitState.downloading = false
+            updateClient.autoInstallOnAppQuit = quitState.installOnQuit
+          }
+
+          if (downloadId !== quitState.macDownloadId) return
+          quitState.macDownloaded = true
+
+          if (quitState.installOnQuit) stageMacWithSquirrel()
+        },
+        catch: (error) => error,
+      })
+
+    return Effect.callback<void, Error>((resume) => {
+      const cleanup = () => {
+        autoUpdater.removeListener("update-downloaded", complete)
+        updateClient.removeListener("error", fail)
+        quitState.downloading = false
+        updateClient.autoInstallOnAppQuit = quitState.installOnQuit
+      }
+
+      const complete = () => {
+        cleanup()
+
+        if (downloadId === quitState.macDownloadId) {
+          quitState.macDownloaded = true
+          setSquirrelStaged(true)
+        }
+
+        resume(Effect.void)
+      }
+
+      const fail = (error: Error) => {
+        cleanup()
+        resume(Effect.fail(error))
+      }
+
+      quitState.downloading = true
+      updateClient.autoInstallOnAppQuit = true
+      autoUpdater.once("update-downloaded", complete)
+      updateClient.once("error", fail)
+      void updateClient.downloadUpdate().catch(fail)
+
+      return Effect.sync(cleanup)
+    })
+  }
+
+  const installAndRestart = Effect.suspend(() => {
+    // When install-on-quit is off on macOS, Squirrel.Mac has not extracted and verified the update yet,
+    // so quitAndInstall() runs that step before emitting before-quit-for-update.
+    const timeout = process.platform === "darwin" && !quitState.squirrelStaged ? unpackTimeout : restartTimeout
+
+    return Effect.callback<void, Error>((resume) => {
+      const cleanup = () => {
+        autoUpdater.removeListener("before-quit-for-update", started)
+        updateClient.removeListener("error", fail)
+      }
+
+      const started = () => {
+        cleanup()
+        resume(Effect.void)
+      }
+
+      const fail = (error: Error) => {
+        cleanup()
+        resume(Effect.fail(error))
+      }
+
+      autoUpdater.once("before-quit-for-update", started)
+      updateClient.once("error", fail)
+
+      // If Squirrel has neither staged nor started staging (e.g. setting off, or an earlier stageMacWithSquirrel()
+      // failed while autoInstallOnAppQuit stayed true), MacUpdater.quitAndInstall() only calls
+      // nativeUpdater.checkForUpdates() when autoInstallOnAppQuit is false.
+      const forceSquirrelCheck =
+        process.platform === "darwin" && !quitState.squirrelStaged && !quitState.squirrelStaging
+
+      if (forceSquirrelCheck) updateClient.autoInstallOnAppQuit = false
+
+      try {
+        updateClient.quitAndInstall()
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error(String(error)))
+      } finally {
+        if (forceSquirrelCheck) updateClient.autoInstallOnAppQuit = quitState.installOnQuit
+      }
+
+      return Effect.sync(cleanup)
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: timeout,
+        orElse: () =>
+          Effect.logError("update restart did not start").pipe(
+            Effect.andThen(Effect.fail(new Error("Update restart did not start"))),
+          ),
+      }),
+    )
   })
 
   return {
@@ -63,15 +279,41 @@ export const make = Effect.fn("Updater.platform")(function* (channel: string) {
       },
       catch: (error) => error,
     }),
-    ...(process.platform === "darwin" && !squirrel ? unsignedMac(bundle) : { stageUpdate, installAndRestart }),
-  } satisfies Platform
+    ...(unsigned
+      ? unsignedMac(bundle, options.installOnQuit)
+      : {
+          stageUpdate,
+          installAndRestart,
+          setInstallOnQuit,
+          isPendingQuitInstall: () => quitState.squirrelStaged,
+        }),
+  } satisfies DesktopPlatform
 })
 
-type StagedUpdate = { readonly staged: string; readonly zip: string }
-
 /** Codev2: installs updates without Squirrel.Mac, which only takes apps signed with an Apple certificate. */
-function unsignedMac(bundle: string) {
-  let update: StagedUpdate | undefined
+function unsignedMac(bundle: string, installOnQuit: boolean) {
+  const state: {
+    installOnQuit: boolean
+    installing: boolean
+    update: { readonly staged: string; readonly zip: string } | undefined
+  } = { installOnQuit, installing: false, update: undefined }
+
+  const swap = (relaunch: boolean) => {
+    if (!state.update) throw new Error("The update is not downloaded")
+    state.installing = true
+    swapMacUpdate({
+      app: bundle,
+      staged: state.update.staged,
+      zip: state.update.zip,
+      pid: process.pid,
+      log: join(app.getPath("userData"), "update-install.log"),
+      relaunch,
+    })
+  }
+
+  app.once("will-quit", () => {
+    if (state.installOnQuit && state.update && !state.installing) swap(false)
+  })
 
   return {
     stageUpdate: () =>
@@ -80,65 +322,22 @@ function unsignedMac(bundle: string) {
           const zip = (await updateClient.downloadUpdate()).find((file) => file.endsWith(".zip"))
 
           if (!zip) throw new Error("The update has no zip file")
-          update = { zip, staged: await stageMacUpdate({ zip, app: bundle }) }
+          state.update = { zip, staged: await stageMacUpdate({ zip, app: bundle }) }
         },
         catch: (error) => error,
       }),
     installAndRestart: Effect.try({
       try: () => {
-        if (!update) throw new Error("The update is not downloaded")
-        swapMacUpdate({
-          app: bundle,
-          staged: update.staged,
-          zip: update.zip,
-          pid: process.pid,
-          log: join(app.getPath("userData"), "update-install.log"),
-          relaunch: true,
-        })
+        swap(true)
         app.quit()
       },
       catch: (error) => error,
     }),
+    setInstallOnQuit: (enabled: boolean) => {
+      state.installOnQuit = enabled
+    },
+    isPendingQuitInstall: () => false,
   }
-}
-
-function stageUpdate(options: { readonly differential: boolean }) {
-  if (process.platform !== "darwin")
-    return Effect.tryPromise({
-      try: () => {
-        // Only the NSIS cache goes stale: macOS refreshes its cached zip with every download and AppImage reads the
-        // blockmap embedded in the running file. An emulated x64 install updates to the ARM64 installer, which cannot
-        // be patched from the cached x64 one.
-        updateClient.disableDifferentialDownload =
-          process.platform === "win32" && (!options.differential || app.runningUnderARM64Translation)
-
-        return updateClient.downloadUpdate()
-      },
-      catch: (error) => error,
-    }).pipe(Effect.flatMap(unpackInstaller))
-
-  return Effect.callback<void, Error>((resume) => {
-    const cleanup = () => {
-      autoUpdater.removeListener("update-downloaded", complete)
-      updateClient.removeListener("error", fail)
-    }
-
-    const complete = () => {
-      cleanup()
-      resume(Effect.void)
-    }
-
-    const fail = (error: Error) => {
-      cleanup()
-      resume(Effect.fail(error))
-    }
-
-    autoUpdater.once("update-downloaded", complete)
-    updateClient.once("error", fail)
-    void updateClient.downloadUpdate().catch(fail)
-
-    return Effect.sync(cleanup)
-  })
 }
 
 // The NSIS installer unpacks the update beside the install directory while the app keeps running, so the
@@ -149,8 +348,8 @@ function unpackInstaller(files: string[]) {
 
   if (process.platform !== "win32" || !app.isPackaged || !installer) return Effect.void
 
-  return Effect.tryPromise(() =>
-    execFileAsync(installer, ["--stage"], { windowsHide: true, timeout: unpackTimeout }),
+  return Effect.tryPromise((signal) =>
+    execFileAsync(installer, ["--stage"], { windowsHide: true, timeout: unpackTimeout, signal }),
   ).pipe(
     Effect.andThen(Effect.logInfo("update unpacked before restart", { installer })),
     Effect.catch((error) =>
@@ -161,39 +360,3 @@ function unpackInstaller(files: string[]) {
     ),
   )
 }
-
-const installAndRestart = Effect.callback<void, Error>((resume) => {
-  const cleanup = () => {
-    autoUpdater.removeListener("before-quit-for-update", started)
-    updateClient.removeListener("error", fail)
-  }
-
-  const started = () => {
-    cleanup()
-    resume(Effect.void)
-  }
-
-  const fail = (error: Error) => {
-    cleanup()
-    resume(Effect.fail(error))
-  }
-
-  autoUpdater.once("before-quit-for-update", started)
-  updateClient.once("error", fail)
-
-  try {
-    updateClient.quitAndInstall()
-  } catch (error) {
-    fail(error instanceof Error ? error : new Error(String(error)))
-  }
-
-  return Effect.sync(cleanup)
-}).pipe(
-  Effect.timeoutOrElse({
-    duration: restartTimeout,
-    orElse: () =>
-      Effect.logError("update restart did not start").pipe(
-        Effect.andThen(Effect.fail(new Error("Update restart did not start"))),
-      ),
-  }),
-)

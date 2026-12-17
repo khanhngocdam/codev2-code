@@ -28,7 +28,9 @@ import microsoftOfficeRenderer from "./microsoft-office/renderer"
 import sources from "./sources"
 import sourcesRenderer from "./sources/renderer"
 import goal from "./goal"
+import mcpApp from "./mcp-app"
 import goalRenderer from "./goal/renderer"
+import mcpAppRenderer from "./mcp-app/renderer"
 import codevAccount from "./codev-account"
 import codevAccountRenderer from "./codev-account/renderer"
 import codevSkillhub from "./codev-skillhub"
@@ -56,6 +58,7 @@ export const builtins = compose({
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },
+  "mcp-app": { ...mcpApp, windowEntry: eager(mcpAppRenderer) },
   "codev-account": { ...codevAccount, windowEntry: eager(codevAccountRenderer) },
   "codev-skillhub": { ...codevSkillhub, windowEntry: eager(codevSkillhubRenderer) },
 })
