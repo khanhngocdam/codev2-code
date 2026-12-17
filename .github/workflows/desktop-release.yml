@@ -159,6 +159,15 @@ jobs:
         with:
           install-flags: --cpu=*
 
+      # fpm and rpmbuild each copy the whole app again, for both architectures. The first run failed writing the second
+      # deb, most likely on a full disk, so drop the runner's toolchains that nothing here uses.
+      - name: Free disk space
+        if: matrix.system == 'linux'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Set up rpm
         if: matrix.system == 'linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends rpm
