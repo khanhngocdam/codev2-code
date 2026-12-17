@@ -9,11 +9,11 @@ import { signedWithCertificate, stageMacUpdate, swapMacUpdate } from "./mac-upda
 test("only a certificate lets Squirrel.Mac install updates", () => {
   expect(
     signedWithCertificate(
-      ["Identifier=ai.codev2.desktop", "Authority=Developer ID Application: Example (ABCDE12345)"].join("\n"),
+      ["Identifier=ai.codev.desktop", "Authority=Developer ID Application: Example (ABCDE12345)"].join("\n"),
     ),
   ).toBe(true)
   expect(
-    signedWithCertificate(["Identifier=ai.codev2.desktop", "Signature=adhoc", "TeamIdentifier=not set"].join("\n")),
+    signedWithCertificate(["Identifier=ai.codev.desktop", "Signature=adhoc", "TeamIdentifier=not set"].join("\n")),
   ).toBe(false)
 })
 

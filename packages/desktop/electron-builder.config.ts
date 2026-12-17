@@ -34,12 +34,19 @@ function resolveChannel() {
   return "dev"
 }
 
-// Prod takes v1's identity so that it installs and updates over v1 (Codev2: it is v1's next version). Dev and beta
-// keep their own, so they still install beside it.
+// Every channel takes v1's identity so that it installs and updates over the same v1 channel (Codev2: it is v1's
+// next version). The app ID never names codev2; the data folder stays apart (src/main/identity.ts).
 const APP_IDS = {
-  dev: "ai.codev2.desktop.dev",
-  beta: "ai.codev2.desktop.beta",
+  dev: "ai.codev.desktop.dev",
+  beta: "ai.codev.desktop.beta",
   prod: "ai.codev.desktop",
+} as const
+
+// v1's package names: the Debian and RPM packages and the updater cache are named after them.
+const PACKAGE_NAMES = {
+  dev: "codev-dev",
+  beta: "codev-beta",
+  prod: "codev",
 } as const
 
 // libappimage (used by AppImageLauncher) resolves the .desktop entry inside an
@@ -73,8 +80,8 @@ const getBase = (appId: string): Configuration => {
     // https://www.electron.build/docs/linux/
     // Release builds take their version from OPENCODE_VERSION instead of rewriting package.json.
     extraMetadata: process.env.OPENCODE_VERSION
-      ? { name: "codev2-desktop", desktopName, version: process.env.OPENCODE_VERSION }
-      : { name: "codev2-desktop", desktopName },
+      ? { name: PACKAGE_NAMES[resolveChannel()], desktopName, version: process.env.OPENCODE_VERSION }
+      : { name: PACKAGE_NAMES[resolveChannel()], desktopName },
     files: [
       "out/**/*",
       "resources/**/*",
@@ -241,7 +248,7 @@ export function getConfig() {
         publish: null,
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
-          packageName: "codev2-dev",
+          packageName: PACKAGE_NAMES.dev,
           fpm: [rpmNoBuildIdLinksFpm, ...previewCompressionFpm("rpm"), metainfoFpm(appId)],
         },
       }
@@ -256,7 +263,7 @@ export function getConfig() {
         publish: null,
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
-          packageName: "codev2-beta",
+          packageName: PACKAGE_NAMES.beta,
           fpm: [rpmNoBuildIdLinksFpm, ...previewCompressionFpm("rpm"), metainfoFpm(appId)],
         },
       }
@@ -268,8 +275,6 @@ export function getConfig() {
         appId,
         productName: "CoDev",
         protocols: { name: "CoDev", schemes: ["codev2"] },
-        // v1's package name: the Debian package and the updater cache are named after it.
-        extraMetadata: { ...base.extraMetadata, name: "codev" },
         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
         // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
         mac: { ...base.mac, icon: "resources/icons/icon.icon" },
@@ -277,7 +282,7 @@ export function getConfig() {
         dmg: { icon: "resources/icons/icon.icns" },
         publish: null,
         deb: { fpm: [metainfoFpm(appId)] },
-        rpm: { packageName: "codev", fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId)] },
+        rpm: { packageName: PACKAGE_NAMES.prod, fpm: [rpmNoBuildIdLinksFpm, metainfoFpm(appId)] },
       }
     }
   }

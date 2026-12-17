@@ -15,6 +15,4 @@ export const APP_ID = identity.appID
 
 export const APP_USER_MODEL_ID = identity.appUserModelID
 
-// Prod shares v1's app ID so that it updates v1 in place, but v1's userData folder is named after that ID too: keep
-// this one separate so that neither version reads the other's window state, stores or single-instance lock.
-export const USER_DATA_DIR = app.isPackaged && CHANNEL === "prod" ? "ai.codev2.desktop" : APP_ID
+export const USER_DATA_DIR = identity.userDataDir

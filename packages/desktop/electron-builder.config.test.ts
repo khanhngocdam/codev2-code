@@ -13,11 +13,11 @@ import { verifyPreviewBinding } from "./script/preview-binding"
 // Use electron-builder's matcher so the tests also cover its glob and directory traversal semantics.
 const { FileMatcher } = createRequire(import.meta.resolve("electron-builder"))("app-builder-lib/out/fileMatcher")
 
-// Codev: prod has v1's app ID so it updates v1 in place; dev and beta keep their own so they install beside it.
+// Codev: every channel has v1's app ID and package name so it updates the same v1 channel in place.
 const channels = [
-  { channel: "dev", appId: "ai.codev2.desktop.dev" },
-  { channel: "beta", appId: "ai.codev2.desktop.beta" },
-  { channel: "prod", appId: "ai.codev.desktop" },
+  { channel: "dev", appId: "ai.codev.desktop.dev", name: "codev-dev" },
+  { channel: "beta", appId: "ai.codev.desktop.beta", name: "codev-beta" },
+  { channel: "prod", appId: "ai.codev.desktop", name: "codev" },
 ] as const
 
 function load(channel: string, target?: string): Configuration {
@@ -49,9 +49,12 @@ function trimFilter(dir: string, config: Configuration) {
   ]).createFilter()
 }
 
-test.each(channels)("channel identity for $channel", ({ channel, appId }) => {
+test.each(channels)("channel identity for $channel", ({ channel, appId, name }) => {
   const config = load(channel)
   expect(config.appId).toBe(appId)
+  expect(config.appId).not.toContain("codev2")
+  expect(config.extraMetadata?.name).toBe(name)
+  expect(config.rpm?.packageName).toBe(name)
   // Codev: never upstream's feed. Release builds take the Codev feed from electron-builder.release.config.ts.
   expect(config.publish).toBeNull()
   expect(config.extraMetadata?.desktopName).toBe(`${appId}.desktop`)
