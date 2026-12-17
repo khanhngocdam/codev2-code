@@ -110,18 +110,29 @@ function packageNames() {
 
 function copyBinary(source) {
   if (!fs.existsSync(source)) throw new Error(`Binary not found at ${source}`)
-  fs.mkdirSync(path.dirname(targetBinary), { recursive: true })
-  if (fs.existsSync(targetBinary)) {
+  placeFile(source, targetBinary)
+  // Codev: the platform package ships ripgrep beside the binary, and the binary looks for it beside itself. A search
+  // still running from the previous install can hold the old copy on Windows; the binary then keeps that one.
+  const ripgrep = path.join(path.dirname(source), platform === "windows" ? "rg.exe" : "rg")
+  if (!fs.existsSync(ripgrep)) return
+  try {
+    placeFile(ripgrep, path.join(path.dirname(targetBinary), path.basename(ripgrep)))
+  } catch {}
+}
+
+function placeFile(source, target) {
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  if (fs.existsSync(target)) {
     try {
-      fs.unlinkSync(targetBinary)
+      fs.unlinkSync(target)
     } catch {}
   }
   try {
-    fs.linkSync(source, targetBinary)
+    fs.linkSync(source, target)
   } catch {
-    fs.copyFileSync(source, targetBinary)
+    fs.copyFileSync(source, target)
   }
-  fs.chmodSync(targetBinary, 0o755)
+  fs.chmodSync(target, 0o755)
 }
 
 function resolveBinary(name) {

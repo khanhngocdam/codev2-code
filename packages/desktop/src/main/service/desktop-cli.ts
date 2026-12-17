@@ -132,12 +132,15 @@ const VersionCache = Schema.Struct({ path: Schema.String, identity: Schema.Strin
 const ExecFailure = Schema.Struct({ stdout: Schema.optional(Schema.String), stderr: Schema.optional(Schema.String) })
 
 const installCli = Effect.fn("DesktopCli.install")(function* (source: string, version: string) {
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   // x64 and ARM64 installers share userData on Windows ARM64, so a same-version switch must not reuse the other copy.
   const stage = stageName(version)
   const directory = path.join(app.getPath("userData"), "cli", stage)
   const destination = path.join(directory, executableName())
+
+  // Codev: the server looks for the ripgrep the build ships beside its own executable. Staged before the reuse below,
+  // so a copy staged before ripgrep shipped gets it too.
+  yield* stageRipgrep(path.dirname(source), directory)
 
   if (existsSync(destination)) {
     yield* Effect.logInfo("v2 CLI staged executable reused", { path: destination, version })
@@ -145,17 +148,35 @@ const installCli = Effect.fn("DesktopCli.install")(function* (source: string, ve
     return destination
   }
 
+  yield* stageFile(source, destination)
+  yield* Effect.logInfo("v2 CLI executable staged", { source, path: destination, version })
+
+  return destination
+})
+
+const stageFile = Effect.fn("DesktopCli.stageFile")(function* (source: string, destination: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const temp = destination + `.${process.pid}.tmp`
-  yield* fs.makeDirectory(directory, { recursive: true })
+  yield* fs.makeDirectory(path.dirname(destination), { recursive: true })
   yield* fs.copyFile(source, temp)
 
   if (process.platform !== "win32") yield* fs.chmod(temp, 0o755)
   yield* fs
     .rename(temp, destination)
     .pipe(Effect.catch((error) => fs.remove(temp, { force: true }).pipe(Effect.andThen(Effect.fail(error)))))
-  yield* Effect.logInfo("v2 CLI executable staged", { source, path: destination, version })
+})
 
-  return destination
+// Without it the server still starts and downloads ripgrep when it can, so a failed copy only logs.
+const stageRipgrep = Effect.fn("DesktopCli.stageRipgrep")(function* (bundled: string, directory: string) {
+  const path = yield* Path.Path
+  const name = process.platform === "win32" ? "rg.exe" : "rg"
+  const destination = path.join(directory, name)
+
+  if (!existsSync(path.join(bundled, name)) || existsSync(destination)) return
+  yield* stageFile(path.join(bundled, name), destination).pipe(
+    Effect.catch((error) => Effect.logWarning("ripgrep not staged", { error: String(error) })),
+  )
 })
 
 const run = Effect.fn("DesktopCli.run")(function* (binary: string, args: string[]) {
