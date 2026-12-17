@@ -64,7 +64,7 @@ function services() {
 
     if (url.endsWith("/userinfo")) return Response.json({ sub: "1", email: "an@example.com", name: "An" })
 
-    if (url.endsWith("/key/info")) return Response.json({})
+    if (url.endsWith("/v1/models")) return Response.json({ data: [] })
 
     if (url === "https://gateway.test/v1/model/info" && new Headers(init?.headers).get("authorization") === "Bearer sk-1")
       return Response.json({

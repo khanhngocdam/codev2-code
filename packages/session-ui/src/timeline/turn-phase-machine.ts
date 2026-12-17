@@ -1,6 +1,7 @@
 import type { PartRef } from "./timeline-row"
 
-export type TurnLimitKind = "free-limit" | "go-limit" | "budget-limit" | "model-budget-limit"
+// Codev: "aigw-key" marks AIGW refusing a dead API key.
+export type TurnLimitKind = "free-limit" | "go-limit" | "budget-limit" | "model-budget-limit" | "aigw-key"
 
 export type TurnErrorInfo = {
   readonly text: string

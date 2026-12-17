@@ -1406,7 +1406,13 @@ export function createNextTimelineRowRenderer(input: {
     return (
       <Frame row={current()}>
         <div data-slot="session-turn-message-container" class={`w-full ${padding()}`}>
-          <Switch fallback={<SessionError message={current().text} />}>
+          <Switch
+            fallback={
+              <SessionError
+                message={current().kind === "aigw-key" ? i18n.t("ui.sessionTurn.aigwKey.expired") : current().text}
+              />
+            }
+          >
             <Match when={budgetLimit()}>
               {(notice) => (
                 <div

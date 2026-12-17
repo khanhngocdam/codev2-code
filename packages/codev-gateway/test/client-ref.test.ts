@@ -174,3 +174,55 @@ describe("signedGatewayFetch", () => {
     expect(Number(retry.headers.get("x-client-ts")) - Number(first.headers.get("x-client-ts"))).toBeGreaterThan(3590)
   })
 })
+
+describe("signedGatewayFetch on a dead key", () => {
+  // AIGW's answer to a key it deleted after it expired, as stored in a real session's error.
+  const litellm = (status: number, type: string) =>
+    Response.json(
+      {
+        error: {
+          message: "Authentication Error, Invalid proxy server token passed. Received API Key = sk-...0001",
+          type,
+          param: "key",
+          code: String(status),
+        },
+      },
+      { status },
+    )
+  const answer = (url: string, response: Response, init = request()) =>
+    signedGatewayFetch(async () => response, "1.2.3")(url, init)
+  // The desktop recognizes the type and words the message in the app's language.
+  const explained = {
+    error: { message: "Your AIGW API key has expired. Please log in again.", type: "aigw_key_expired", code: "401" },
+  }
+
+  test.each([
+    { answer: "a deleted key", status: 401, type: "token_not_found_in_db", signed: true },
+    { answer: "an expired key from an older LiteLLM", status: 400, type: "expired_key", signed: true },
+    { answer: "a refused key", status: 401, type: "auth_error", signed: true },
+    {
+      answer: "a deleted key in a build that signs nothing",
+      status: 401,
+      type: "token_not_found_in_db",
+      signed: false,
+    },
+  ])("$answer says what to do, as a 401", async (row) => {
+    if (!row.signed) delete process.env.CODEV_CLIENT_REF_KEY
+    const response = await answer(CHAT_URL, litellm(row.status, row.type))
+    expect(response.status).toBe(401)
+    expect(await response.json()).toEqual(explained)
+  })
+
+  test("other failures and other hosts keep their own answer", async () => {
+    const budget = Response.json(
+      { error: { message: "Budget has been exceeded", type: "budget_exceeded" } },
+      { status: 400 },
+    )
+    const kept = await answer(CHAT_URL, budget)
+    expect(kept).toBe(budget)
+    expect((await kept.json()).error.message).toBe("Budget has been exceeded")
+
+    const other = litellm(401, "token_not_found_in_db")
+    expect(await answer("https://openrouter.ai/api/v1/chat/completions", other, request("{}", "sk-other"))).toBe(other)
+  })
+})
