@@ -97,10 +97,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("section.title")
     },
     get entries() {
-      return [
-        { id: "settings-release-notes", title: ctx.t("releaseNotes.title") },
-        { id: "settings-check-updates", title: ctx.t("check.title") },
-      ]
+      return [{ id: "settings-check-updates", title: ctx.t("check.title") }]
     },
     render: () => (
       <Suspense>
@@ -134,7 +131,8 @@ function whatsNew(ctx: SetupContext<typeof definition>) {
   const start = initWhatsNew({
     version: ctx.app.version,
     previousVersion: seen.value.version,
-    enabled: ctx.stores.releaseNotes.value.enabled,
+    // Codev: always off. The highlights come from OpenCode's changelog, not Codev's, so only the version is kept.
+    enabled: false,
   })
 
   let whatsNewState = start.state
