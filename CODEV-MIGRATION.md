@@ -16,7 +16,7 @@ Experimental command: `codev2`; the v1 CLI remains installed independently. The 
 | Upload/statistics | Implemented (package + CLI; server stats reader uses v2 `/api/session` adapter) | v2 adapter, backend payload compatibility, opt-out and deduplication |
 | Sandbox and Code/Work | Preview stub (`sandboxPreviewAvailability`; no VM/IPC yet) | Guest v2 server, mounts, broker, lifecycle and permission checks |
 | Remaining v1 divergences | Classified (covered/port/drop/review; none pending) | Every source inventory row classified with evidence |
-| Migration | Implemented (`codev2 migrate-v1` snapshot; session import remains manual against the copy) | Snapshot import, warnings and idempotence; source untouched |
+| Migration | Desktop prod imports v1 chats on first start (`V1History.importOnce` snapshot, upstream V1 migration converts it; checked on one real v1 1.18.23 database, 99/99 sessions); CLI `codev2 migrate-v1` stays a dev-only snapshot | Snapshot import, warnings and idempotence; source untouched |
 | VS Code and release artifacts | VS Code preview pack script (`sdks/vscode/script/pack-codev2.ts`); release publish still off | Isolated VSIX/CLI/desktop artifacts, no automatic publication |
 
 ## Phase 1 coverage (brand + isolation)
@@ -58,8 +58,8 @@ These v1 inventory rows are classified as covered by the Codev2 identity work
   returns if nothing was connected. The vertical tab layout, with its left sidebar, is now the default, as v1's sidebar
   was. Typechecked, linted and bundled into the desktop build; not yet exercised against the live gateway and IdP, and
   no e2e case covers it.
-- Not ported yet: a real v1 session import (`migrate-v1`
-  only stages a snapshot and stays dev-only), the desktop first-run gate that opens setup when no provider is
+- Not ported yet: a v1 session import for the CLI (`migrate-v1`
+  only stages a snapshot and stays dev-only; the desktop imports on first start), the desktop first-run gate that opens setup when no provider is
   connected, the desktop usage-reporting sign-in nudge, v1's sidebar sections themselves (v2's vertical sidebar
   replaces them), and the desktop-only sandbox (Work).
 - Desktop app IDs, deep links, updater isolation
