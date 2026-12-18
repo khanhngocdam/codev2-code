@@ -290,13 +290,15 @@ export const make = Effect.fn("Updater.platform")(function* (
   } satisfies DesktopPlatform
 })
 
+type UnsignedMacState = {
+  installOnQuit: boolean
+  installing: boolean
+  update: { readonly staged: string; readonly zip: string } | undefined
+}
+
 /** Codev2: installs updates without Squirrel.Mac, which only takes apps signed with an Apple certificate. */
 function unsignedMac(bundle: string, installOnQuit: boolean) {
-  const state: {
-    installOnQuit: boolean
-    installing: boolean
-    update: { readonly staged: string; readonly zip: string } | undefined
-  } = { installOnQuit, installing: false, update: undefined }
+  const state: UnsignedMacState = { installOnQuit, installing: false, update: undefined }
 
   const swap = (relaunch: boolean) => {
     if (!state.update) throw new Error("The update is not downloaded")

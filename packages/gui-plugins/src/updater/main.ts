@@ -13,11 +13,13 @@ const setup: Plugin.MainSetup = async (ctx) => {
   const builtin = builtinMainContext(ctx)
   const build = ctx.app
   const lifecycle = builtin.lifecycle
+
   // electron-updater reads its feed from app-update.yml. Distro packages that update the app themselves (such as the
   // AUR's opencode-desktop-bin) delete it, and every check would then fail.
   // Codev2: only prod has an update feed (packages/desktop/electron-builder.release.config.ts).
   const enabled =
     build.packaged && build.channel === "prod" && existsSync(join(process.resourcesPath, "app-update.yml"))
+
   // Holds no resources, so it needs no cleanup.
   const context = logContext(ctx.log.write)
   const runPromise = Effect.runPromiseWith(context)
