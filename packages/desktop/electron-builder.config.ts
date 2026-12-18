@@ -209,8 +209,13 @@ const getBase = (appId: string): Configuration => {
     },
     nsis: {
       include: path.join(packageDir, "resources", "windows", "installer.nsh"),
-      oneClick: true,
+      // Assisted, as v1 is: it reads a per-machine install from HKLM and installs over it, where the one-click installer
+      // would install a second, per-user copy beside it. Still per-user by default; see DIVERGENCES.md.
+      oneClick: false,
+      allowToChangeInstallationDirectory: true,
       perMachine: false,
+      // Just the product name in Apps & Features, as v1 shows it.
+      uninstallDisplayName: "${productName}",
       installerIcon: `resources/icons/icon.ico`,
       installerHeaderIcon: `resources/icons/icon.ico`,
     },
