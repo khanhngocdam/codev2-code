@@ -2,6 +2,7 @@ import path from "node:path"
 import { Arch, type Configuration } from "electron-builder"
 import { NativeArch } from "../../script/native-arch"
 import { getConfig } from "./electron-builder.config"
+import { previewBinding } from "./script/preview-binding"
 import { CLI_BINARIES, resolveChannel } from "./script/utils"
 
 // The one address an installed app checks for updates, baked into its app-update.yml: Codev v1's feed, so that installed
@@ -40,12 +41,19 @@ export function getReleaseConfig(os: string = process.platform): Configuration {
             useMultipleRangeRequest: false,
           }
         : null,
+    // The x64 config keeps only x64's native packages, but the ARM64 app is packed from these same lists.
     files: [
-      ...[config.files ?? []].flat().filter((item) => !String(item).includes("/@lydell/node-pty-")),
+      ...[config.files ?? []]
+        .flat()
+        .filter((item) => !String(item).includes("/@lydell/node-pty-") && !String(item).includes("/@yuuang/ffi-rs-")),
       ...CLI_BINARIES.filter((item) => item.os !== os).map(
         (item) => `!**/node_modules/@lydell/node-pty-${item.os}-${item.cpu}{,/**/*}`,
       ),
+      `!**/node_modules/@yuuang/ffi-rs-!(${CLI_BINARIES.filter((item) => item.os === os)
+        .map((item) => previewBinding(item.os, item.cpu))
+        .join("|")}){,/**/*}`,
     ],
+    asarUnpack: ["**/node_modules/ffi-rs/**/*", "**/node_modules/@yuuang/ffi-rs-*/**/*"],
     extraResources: [
       {
         from: "dist/cli/${arch}",
