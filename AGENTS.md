@@ -2,7 +2,7 @@
 
 - Before editing, read `DIVERGENCES.md`. Every deliberate edit or deletion of an upstream file needs its own row (file, change, why, conflict strategy) in the same PR. Record new fork-only modules in its module inventory.
 - Prefer config/plugins/skills/agents, then additive `packages/codev-*`, then minimal upstream edits. Follow the v2 sync procedure in `DIVERGENCES.md`; do not copy v1's truncated-history patch procedure.
-- The experimental installation is `codev2`. Keep its data, service registration and credentials separate from Codev v1 and OpenCode. The prod desktop app is v1's next version: it has v1's app ID, installer names and update feed, so it updates v1 in place, but keeps its own data folder. Never migrate live v1 data in place.
+- The experimental installation is `codev2`. Keep its data, service registration and credentials separate from Codev v1 and OpenCode. The prod desktop app is v1's next version: it has v1's app ID, installer names and update feed, so it updates v1 in place, but keeps its own data folder. Dev and beta likewise take v1's `ai.codev.desktop.dev`/`.beta` IDs and package names with their own data folders. Desktop app IDs never contain `codev2`; the `codev2` name stays for the CLI (`codev2-code` on npm) and data. Never migrate live v1 data in place.
 - Track migration completion honestly in `CODEV-MIGRATION.md`; copying a module is not completing its integration. Keep upstream attribution and license notices.
 
 - After changing the public Protocol or Server `HttpApi`, run `bun run generate` from `packages/client`. Do not edit generated client files directly.

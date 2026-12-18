@@ -4,7 +4,7 @@ const arg = process.argv[2]
 
 const channel = arg === "dev" || arg === "beta" || arg === "prod" ? arg : resolveChannel()
 
-const appId = channel === "prod" ? "ai.codev.desktop" : `ai.codev2.desktop.${channel}`
+const appId = channel === "prod" ? "ai.codev.desktop" : `ai.codev.desktop.${channel}`
 
 const productName = channel === "prod" ? "CoDev" : `Codev Code 2.0 ${channel.charAt(0).toUpperCase() + channel.slice(1)}`
 

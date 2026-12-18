@@ -15,18 +15,26 @@ const appNames = {
   prod: "Codev Code 2.0",
 } satisfies Record<Channel, string>
 
+// Codev v1's app IDs, so that each channel updates its v1 counterpart in place. App IDs never name codev2.
 const appIDs = {
+  local: "ai.codev.desktop.dev",
+  dev: "ai.codev.desktop.dev",
+  beta: "ai.codev.desktop.beta",
+  prod: "ai.codev.desktop",
+} satisfies Record<Channel, string>
+
+// v1 names its userData folder after the app ID: keep ours apart so that neither version reads the other's window
+// state, stores or single-instance lock. These are the folders earlier Codev2 builds already use.
+const userDataDirs = {
   local: "ai.codev2.desktop.dev",
   dev: "ai.codev2.desktop.dev",
   beta: "ai.codev2.desktop.beta",
-  prod: "ai.codev.desktop",
+  prod: "ai.codev2.desktop",
 } satisfies Record<Channel, string>
 
 // Local renderer/server mode keeps the dev application identity.
 export const APP_NAME = app.isPackaged ? appNames[CHANNEL] : "Codev Code 2.0 Dev"
 
-export const APP_ID = app.isPackaged ? appIDs[CHANNEL] : "ai.codev2.desktop.dev"
+export const APP_ID = app.isPackaged ? appIDs[CHANNEL] : appIDs.dev
 
-// Prod shares v1's app ID so that it updates v1 in place, but v1's userData folder is named after that ID too: keep
-// this one separate so that neither version reads the other's window state, stores or single-instance lock.
-export const USER_DATA_DIR = app.isPackaged && CHANNEL === "prod" ? "ai.codev2.desktop" : APP_ID
+export const USER_DATA_DIR = app.isPackaged ? userDataDirs[CHANNEL] : userDataDirs.dev
