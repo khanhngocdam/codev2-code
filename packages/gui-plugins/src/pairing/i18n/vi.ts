@@ -25,4 +25,10 @@ export default {
   error: "Không thể cập nhật thông tin ghép nối. Hãy thử lại.",
   expires: "Hết hạn sau {{time}}",
   refresh: "Làm mới mã",
+  edit: "Sửa",
+  "address.label": "Địa chỉ ghép nối",
+  "address.placeholder": "https://computer.example.com",
+  "address.invalid": "Nhập địa chỉ HTTPS không kèm tên người dùng, mật khẩu, query hay fragment.",
+  "address.save": "Lưu",
+  "address.use": "Dùng một địa chỉ",
 }

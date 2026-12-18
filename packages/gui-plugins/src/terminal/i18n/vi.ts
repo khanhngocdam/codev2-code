@@ -25,4 +25,6 @@ export default {
   "quote.addWithoutComment": "Trích dẫn không kèm bình luận",
   "quote.tooLong": "Phần chọn quá dài",
   "quote.label": "Terminal",
+  "link.confirm": "Mở liên kết này từ terminal?",
+  "link.open": "Mở liên kết",
 }

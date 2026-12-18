@@ -38,4 +38,11 @@ export default {
   "web.reset.title": "Tải lại từ máy chủ",
   "web.reset.description": "Xóa bản sao đã lưu của ứng dụng và tải phiên bản hiện tại từ máy chủ",
   "web.reset.action": "Tải lại từ máy chủ",
+  "action.unavailable": "Không có bản cập nhật",
+  "autoCheck.title": "Tự động kiểm tra cập nhật",
+  "autoCheck.description": "Kiểm tra khi Codev Code khởi động và mỗi 10 phút khi đang chạy",
+  "installOnQuit.title": "Cài cập nhật khi thoát",
+  "installOnQuit.description": "Tự động cài bản cập nhật đã tải khi bạn thoát Codev Code",
+  "installOnQuit.pendingMac": "Bản cập nhật đã tải vẫn sẽ được cài trong lần thoát này; các bản sau thì không.",
+  "check.unavailable": "Bản này được cập nhật bên ngoài Codev Code, ví dụ qua trình quản lý gói của bạn.",
 }

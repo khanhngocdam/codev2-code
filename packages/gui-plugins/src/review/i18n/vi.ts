@@ -21,4 +21,9 @@ export default {
   "load.failed": "Không thể tải thay đổi",
   "load.timeout": "Máy chủ phản hồi quá lâu",
   offline: "Không thể kết nối tới máy chủ này",
+  "sidebar.noChanges": "Không có tệp thay đổi. Dùng Mở tệp để duyệt workspace.",
+  "sidebar.unavailable": "Không có danh sách tệp.",
+  "comment.send": "Gửi bình luận",
+  "comment.steer": "Chen bình luận",
+  "comment.queue": "Xếp hàng bình luận",
 }

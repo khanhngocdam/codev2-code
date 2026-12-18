@@ -8,4 +8,5 @@ export default {
   "error.timeout": "Mô hình phản hồi quá lâu.",
   retry: "Thử lại",
   copy: "Sao chép câu trả lời",
+  "tab.unread": "Câu trả lời mới",
 }
